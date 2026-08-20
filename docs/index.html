@@ -47,6 +47,16 @@
       .muted { color: var(--muted); }
       .small { font-size: 12px; }
       .panel-copy { margin-top: 12px; color: var(--muted); max-width: 760px; }
+      .reason-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 11px; margin-top: 25px; }
+      .reason-card { border: 1px solid var(--line); border-radius: 16px; padding: 15px; background: #fcfcfe; }
+      .reason-card:nth-child(1) { border-color: #d8d7ff; background: #f5f4ff; }
+      .reason-card:nth-child(2) { border-color: #cfe1ff; background: #f3f8ff; }
+      .reason-card:nth-child(3) { border-color: #bfead9; background: #f0fcf7; }
+      .reason-title { font-size: 13px; font-weight: 800; }
+      .reason-card:nth-child(1) .reason-title { color: #5147c8; }
+      .reason-card:nth-child(2) .reason-title { color: #2d65b8; }
+      .reason-card:nth-child(3) .reason-title { color: #087c5b; }
+      .reason-copy { margin-top: 7px; color: var(--muted); font-size: 13px; line-height: 1.55; }
       .flow-wrap { overflow-x: auto; padding-bottom: 5px; margin-top: 30px; }
       .flow { display: flex; align-items: stretch; gap: 9px; min-width: 930px; }
       .flow-node { min-width: 124px; flex: 1; border: 1px solid var(--line); border-radius: 17px; padding: 13px; min-height: 105px; display: flex; flex-direction: column; justify-content: space-between; transition: .3s ease; }
@@ -93,6 +103,7 @@
         .topbar { flex-direction: column; }
         .layout { grid-template-columns: 1fr; }
         .panel-head { align-items: flex-start; flex-direction: column; }
+        .reason-grid { grid-template-columns: 1fr; }
       }
       @media (max-width: 520px) {
         .container { width: min(100% - 22px, 1120px); padding-top: 25px; }
@@ -107,8 +118,8 @@
         <div>
           <div class="crumb"><a href="https://github.com/algenlab/adaptive-tutor">AdaptiveTutor</a> / Demo</div>
           <div class="eyebrow">AdaptiveTutor · Static Experience</div>
-          <h1>一个可看懂的多智能体学习闭环</h1>
-          <p class="lead">AdaptiveTutor 是一个面向课程学习的个性化助手：把目标拆成计划，用课程证据讲解，检查讲解质量，再用真实答题结果更新掌握度和长期记忆。</p>
+          <h1>多个专职 Agent 协同完成学习闭环</h1>
+          <p class="lead">AdaptiveTutor 不是一个 Agent 从头写到尾，而是让 Supervisor、Planner、Tutor、Critic、Evaluator 和 Learner Memory 分工协作：目标由 Planner 拆解，课程证据由 Tutor 检索，讲解由 Critic 把关，掌握度由真实答题结果更新，最后把状态交给下一次会话继续使用。</p>
         </div>
         <div class="actions">
           <button id="reset-button" class="button" type="button">↻ 重置</button>
@@ -119,11 +130,16 @@
       <section class="panel">
         <div class="panel-head">
           <div>
-            <div class="eyebrow" style="letter-spacing:.08em;text-transform:none">先看懂，再开始演示</div>
-            <h2 style="margin-top:4px">这不是一次性生成答案，而是一条有状态的学习流程</h2>
-            <p class="panel-copy">下面用一组固定的 PCA 学习数据模拟完整链路。它不调用后端和 LLM，适合直接在 GitHub Pages 上打开；每个 Artifact 对应真实系统中 Agent 之间交接的信息。</p>
+            <div class="eyebrow" style="letter-spacing:.08em;text-transform:none">先看懂多 Agent 分工，再开始演示</div>
+            <h2 style="margin-top:4px">为什么要拆成多个 Agent？</h2>
+            <p class="panel-copy">学习任务同时包含规划、检索、教学、反思、测评和状态更新。把它们拆成专职 Agent，可以让每一步都有明确输入、输出和校验点；下面的固定 PCA 案例会把这套协作过程逐阶段展开。</p>
           </div>
           <button id="start-button" class="button primary" type="button">▶ 开始演示</button>
+        </div>
+        <div class="reason-grid">
+          <div class="reason-card"><div class="reason-title">1 · 分工</div><p class="reason-copy">Supervisor 负责调度，Planner 负责目标拆解，Tutor 负责课程讲解，Critic 负责审查，Evaluator 负责答题分析。</p></div>
+          <div class="reason-card"><div class="reason-title">2 · 交接</div><p class="reason-copy">Agent 不互相复制整段回答，而是通过共享 Blackboard 传递 topic、evidence、strategy 和 assessment Artifact。</p></div>
+          <div class="reason-card"><div class="reason-title">3 · 闭环</div><p class="reason-copy">只有真实答题结果才能改变 mastery；更新后的错因和有效策略会进入 Learner Memory。</p></div>
         </div>
         <div class="flow-wrap">
           <div id="flow" class="flow"></div>
@@ -148,16 +164,12 @@
             <ol id="trace-list" class="trace-list"></ol>
           </section>
           <section class="note">
-            <strong>和真实系统的对应关系</strong>
+            <strong>多 Agent 的价值</strong>
             <ul>
-              <li>真实系统会调用 LLM 和课程 RAG；本页用固定 Artifact 展示交接协议。</li>
-              <li>真实系统会等待 PracticeResult；本页把答题结果预置成可切换的选项。</li>
-              <li>真实系统会持久化 Learner Memory；本页用最终卡片展示写回内容。</li>
+              <li>Supervisor 把复杂学习任务拆成受控的候选动作，而不是让一个模型自由发挥。</li>
+              <li>Planner、Tutor、Critic、Evaluator 各自维护清晰边界，方便追踪和定位问题。</li>
+              <li>Blackboard 让每个 Agent 看到同一份状态，Learner Memory 负责跨会话延续。</li>
             </ul>
-          </section>
-          <section class="note">
-            <div class="eyebrow" style="letter-spacing:.1em">No API required</div>
-            <p class="muted small" style="margin-top:6px">这是一个静态 GitHub Pages 演示，不包含密钥，也不会产生 LLM 调用费用。</p>
           </section>
         </aside>
       </section>

@@ -191,11 +191,11 @@ export default function AdaptiveTutorDemoPage() {
               </div>
               <div>
                 <p className="text-sm font-medium uppercase tracking-[0.16em] text-brand">AdaptiveTutor</p>
-                <h1 className="text-3xl font-semibold tracking-tight text-foreground sm:text-4xl">一个可看懂的多智能体学习闭环</h1>
+                <h1 className="text-3xl font-semibold tracking-tight text-foreground sm:text-4xl">多个专职 Agent 协同完成学习闭环</h1>
               </div>
             </div>
             <p className="mt-4 max-w-3xl text-sm leading-7 text-muted-foreground sm:text-base">
-              AdaptiveTutor 是一个面向课程学习的个性化助手：它会把学习目标拆解成计划，检索课程内容进行讲解，检查讲解质量，再用学生的真实答题结果更新掌握度和学习记忆。下一次会话不需要从零开始，而是从上一次留下的状态继续。
+              AdaptiveTutor 不是一个 Agent 从头写到尾，而是让 Supervisor、Planner、Tutor、Critic、Evaluator 和 Learner Memory 分工协作：目标由 Planner 拆解，课程证据由 Tutor 检索，讲解由 Critic 把关，掌握度由真实答题结果更新，最后把状态交给下一次会话继续使用。
             </p>
           </div>
           <div className="flex shrink-0 gap-2">
@@ -212,16 +212,30 @@ export default function AdaptiveTutorDemoPage() {
         <section className="rounded-3xl border border-border/70 bg-card p-6 shadow-sm sm:p-8">
           <div className="flex flex-col gap-5 sm:flex-row sm:items-end sm:justify-between">
             <div>
-              <p className="text-sm font-medium text-brand">先看懂，再开始演示</p>
-              <h2 className="mt-1 text-2xl font-semibold tracking-tight">这不是一次性生成答案，而是一条有状态的学习流程</h2>
+              <p className="text-sm font-medium text-brand">先看懂多 Agent 分工，再开始演示</p>
+              <h2 className="mt-1 text-2xl font-semibold tracking-tight">为什么要拆成多个 Agent？</h2>
               <p className="mt-3 max-w-3xl text-sm leading-6 text-muted-foreground">
-                页面下方用一组固定的 PCA 学习数据模拟完整链路。它不调用后端和 LLM，适合在 GitHub Pages 上直接打开；每个阶段的 Artifact 都是为了帮助你理解真实系统中 Agent 之间如何交接信息。
+                学习任务同时包含规划、检索、教学、反思、测评和状态更新。把它们拆成专职 Agent，可以让每一步都有明确输入、输出和校验点；下面的固定 PCA 案例会把这套协作过程逐阶段展开。
               </p>
             </div>
             <button type="button" className="inline-flex h-11 shrink-0 items-center justify-center gap-2 rounded-full bg-brand px-6 text-sm font-semibold text-brand-foreground shadow-sm transition hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-60" onClick={startDemo} disabled={running}>
               <Play className="size-4 fill-current" />
               {running ? "演示进行中…" : completed ? "重新演示" : "开始演示"}
             </button>
+          </div>
+          <div className="mt-7 grid gap-3 md:grid-cols-3">
+            <div className="rounded-2xl border border-violet-200/70 bg-violet-50/60 p-4 dark:border-violet-900/60 dark:bg-violet-950/20">
+              <p className="text-sm font-semibold text-violet-700 dark:text-violet-300">1 · 分工</p>
+              <p className="mt-2 text-sm leading-6 text-muted-foreground">Supervisor 负责调度，Planner 负责目标拆解，Tutor 负责课程讲解，Critic 负责审查，Evaluator 负责答题分析。</p>
+            </div>
+            <div className="rounded-2xl border border-blue-200/70 bg-blue-50/60 p-4 dark:border-blue-900/60 dark:bg-blue-950/20">
+              <p className="text-sm font-semibold text-blue-700 dark:text-blue-300">2 · 交接</p>
+              <p className="mt-2 text-sm leading-6 text-muted-foreground">Agent 不互相复制整段回答，而是通过共享 Blackboard 传递 topic、evidence、strategy 和 assessment Artifact。</p>
+            </div>
+            <div className="rounded-2xl border border-emerald-200/70 bg-emerald-50/60 p-4 dark:border-emerald-900/60 dark:bg-emerald-950/20">
+              <p className="text-sm font-semibold text-emerald-700 dark:text-emerald-300">3 · 闭环</p>
+              <p className="mt-2 text-sm leading-6 text-muted-foreground">只有真实答题结果才能改变 mastery；更新后的错因和有效策略会进入 Learner Memory。</p>
+            </div>
           </div>
           <div className="mt-8 overflow-x-auto pb-2">
             <div className="flex min-w-[900px] items-start gap-2">
@@ -331,16 +345,12 @@ export default function AdaptiveTutorDemoPage() {
               )}
             </section>
             <section className="rounded-3xl border border-border/70 bg-secondary/60 p-5">
-              <h2 className="font-semibold">和真实系统的对应关系</h2>
+              <h2 className="font-semibold">多 Agent 的价值</h2>
               <ul className="mt-4 space-y-3 text-sm leading-6 text-muted-foreground">
-                <li>• 真实系统会调用 LLM 和课程 RAG；本页用固定 Artifact 展示交接协议。</li>
-                <li>• 真实系统会等待 PracticeResult；本页把答题结果预置成可切换的选项。</li>
-                <li>• 真实系统会持久化 Learner Memory；本页用最终卡片展示写回内容。</li>
+                <li>• Supervisor 把复杂学习任务拆成受控的候选动作，而不是让一个模型自由发挥。</li>
+                <li>• Planner、Tutor、Critic、Evaluator 各自维护清晰边界，方便追踪和定位问题。</li>
+                <li>• Blackboard 让每个 Agent 看到同一份状态，Learner Memory 负责跨会话延续。</li>
               </ul>
-            </section>
-            <section className="rounded-3xl border border-dashed border-border p-5">
-              <p className="text-xs font-medium uppercase tracking-[0.12em] text-muted-foreground">No API required</p>
-              <p className="mt-2 text-sm leading-6 text-muted-foreground">这是一个静态 GitHub Pages 演示，不包含密钥，也不会产生 LLM 调用费用。</p>
             </section>
           </aside>
         </section>
