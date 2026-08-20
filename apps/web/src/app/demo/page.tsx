@@ -1,149 +1,185 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
-import { ArrowRight, BookOpen, Check, CircleDot, Loader2, RotateCcw, Sparkles } from "lucide-react";
-import { toast } from "sonner";
-
-import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
-import { getDemoCourse, type DemoCourseResponse } from "@/lib/api/onboarding";
 import {
-  advanceAdaptiveSession,
-  startAdaptiveSession,
-  type AdaptiveQuestion,
-  type AdaptiveSession,
-} from "@/lib/api/adaptive";
-import { submitAnswer, type AnswerResult } from "@/lib/api/practice";
+  ArrowRight,
+  BookOpen,
+  Brain,
+  Check,
+  CircleDot,
+  Database,
+  Play,
+  RotateCcw,
+  ShieldCheck,
+  Sparkles,
+  Target,
+} from "lucide-react";
 
-const STAGES = [
-  { key: "planned", label: "Planner", description: "拆解目标与诊断点" },
-  { key: "taught", label: "Tutor + RAG", description: "基于课程证据讲解" },
-  { key: "awaiting_assessment", label: "Quiz", description: "等待真实答题结果" },
-  { key: "evaluated", label: "Evaluator", description: "更新掌握度并决定下一步" },
-] as const;
+type StageKey = "supervisor" | "planner" | "tutor" | "critic" | "quiz" | "evaluator" | "memory";
 
-function stageIndex(status: string): number {
-  if (status === "new") return -1;
-  if (status === "planned") return 0;
-  if (status === "taught") return 1;
-  if (status === "awaiting_assessment") return 2;
-  if (["evaluated", "remediated", "replanned", "completed"].includes(status)) return 3;
-  return 0;
-}
+type DemoStage = {
+  key: StageKey;
+  label: string;
+  title: string;
+  description: string;
+  icon: typeof Brain;
+  agent: string;
+  accent: string;
+};
 
-function errorMessage(error: unknown): string {
-  if (error instanceof Error && error.message) return error.message;
-  return "请求失败，请检查 API 服务和 LLM 配置。";
-}
+const FLOW_STAGES: DemoStage[] = [
+  {
+    key: "supervisor",
+    label: "Supervisor",
+    title: "识别目标并决定下一步",
+    description: "读取学习目标、已有掌握度和历史错因，只在合法动作中选择路径。",
+    icon: Brain,
+    agent: "Hybrid Supervisor",
+    accent: "bg-violet-100 text-violet-700 dark:bg-violet-950/40 dark:text-violet-300",
+  },
+  {
+    key: "planner",
+    label: "Planner",
+    title: "生成可执行学习计划",
+    description: "把“理解 PCA”拆成目标、检查点和课程证据引用。",
+    icon: Target,
+    agent: "Planner · ReAct",
+    accent: "bg-blue-100 text-blue-700 dark:bg-blue-950/40 dark:text-blue-300",
+  },
+  {
+    key: "tutor",
+    label: "Tutor + RAG",
+    title: "基于课程证据进行讲解",
+    description: "检索课程片段，结合学习偏好选择 worked example 策略。",
+    icon: BookOpen,
+    agent: "Tutor · Agentic RAG",
+    accent: "bg-emerald-100 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300",
+  },
+  {
+    key: "critic",
+    label: "Critic",
+    title: "检查讲解是否真的对题",
+    description: "验证主题、课程证据、历史错因和偏好是否覆盖，必要时只修订一次。",
+    icon: ShieldCheck,
+    agent: "Critic · Verifier",
+    accent: "bg-amber-100 text-amber-700 dark:bg-amber-950/40 dark:text-amber-300",
+  },
+  {
+    key: "quiz",
+    label: "Diagnostic Quiz",
+    title: "用真实答题结果做判断",
+    description: "不是让模型猜掌握度，而是等待学生提交诊断题答案。",
+    icon: CircleDot,
+    agent: "Quiz · PracticeResult",
+    accent: "bg-pink-100 text-pink-700 dark:bg-pink-950/40 dark:text-pink-300",
+  },
+  {
+    key: "evaluator",
+    label: "Evaluator",
+    title: "更新 mastery 并决定补救",
+    description: "程序先计算对错和掌握度变化，LLM 再分析错因并推荐教学策略。",
+    icon: Check,
+    agent: "Evaluator · Misconception Analysis",
+    accent: "bg-cyan-100 text-cyan-700 dark:bg-cyan-950/40 dark:text-cyan-300",
+  },
+  {
+    key: "memory",
+    label: "Learner Memory",
+    title: "把结果带到下一次会话",
+    description: "持久化主题、mastery、错因和有效策略，让下一次“继续学习”有上下文。",
+    icon: Database,
+    agent: "Learner Memory · Blackboard",
+    accent: "bg-indigo-100 text-indigo-700 dark:bg-indigo-950/40 dark:text-indigo-300",
+  },
+];
 
-function answerOption(question: AdaptiveQuestion, key: string): string {
-  return question.options?.[key] ? `${key}. ${question.options[key]}` : key;
-}
+const ARTIFACTS: Record<StageKey, { label: string; value: string }[]> = {
+  supervisor: [
+    { label: "输入", value: "目标：理解 PCA 投影，并准备考试" },
+    { label: "状态", value: "mastery = 0.35 · 历史错因 = conceptual" },
+    { label: "决策", value: "允许动作中选择 Planner → Tutor → Quiz" },
+  ],
+  planner: [
+    { label: "focus_topic_id", value: "linear-algebra / pca-projection" },
+    { label: "objectives", value: "理解最大方差方向；区分投影与特征选择" },
+    { label: "checkpoint", value: "能解释为什么选择最大方差方向" },
+  ],
+  tutor: [
+    { label: "课程证据", value: "Lecture_03/PCA §2：中心化、协方差矩阵、投影方向" },
+    { label: "Skill", value: "worked_example + analogy（二维点云例子）" },
+    { label: "讲解", value: "先把点云平移到原点，再寻找能保留最多方差的投影方向。" },
+  ],
+  critic: [
+    { label: "主题一致", value: "通过 · topic_id 与 Planner 一致" },
+    { label: "证据覆盖", value: "通过 · 引用了课程片段 Lecture_03/PCA" },
+    { label: "修订", value: "通过 · 补充“投影不是删除特征”的对比例子" },
+  ],
+  quiz: [
+    { label: "诊断题", value: "PCA 为什么通常要先对特征做中心化？" },
+    { label: "预设答案", value: "B · 让协方差反映相对均值的变化" },
+    { label: "护栏", value: "答案提交前不更新 mastery，也不触发补救" },
+  ],
+  evaluator: [
+    { label: "PracticeResult", value: "1 / 1 正确 · accuracy = 1.00" },
+    { label: "mastery", value: "0.35 → 0.67 · 仍低于前进阈值 0.75" },
+    { label: "下一步", value: "保留主题，安排一次 worked example 补救" },
+  ],
+  memory: [
+    { label: "结构化事实", value: "topic=pca-projection · mastery=0.67 · error=conceptual" },
+    { label: "策略效果", value: "worked_example：本轮有效 · accuracy_before=0.35" },
+    { label: "下次恢复", value: "继续 PCA 投影；优先使用二维几何例子" },
+  ],
+};
 
-function traceLabel(agent?: string): string {
-  const labels: Record<string, string> = {
-    supervisor: "Supervisor",
-    planner: "Planner",
-    tutor: "Tutor",
-    critic: "Critic",
-    evaluator: "Evaluator",
-    system: "System",
-  };
-  return labels[agent || ""] || agent || "Agent";
-}
-
-function ArtifactText({ content }: { content: string }) {
-  return <div className="whitespace-pre-wrap text-sm leading-6 text-foreground">{content}</div>;
+function StatusIcon({ status, icon: Icon }: { status: "done" | "active" | "pending"; icon: typeof Brain }) {
+  if (status === "done") return <Check className="size-4 text-success" />;
+  if (status === "active") return <Icon className="size-4 animate-pulse text-brand" />;
+  return <CircleDot className="size-4 text-muted-foreground" />;
 }
 
 export default function AdaptiveTutorDemoPage() {
-  const [course, setCourse] = useState<DemoCourseResponse | null>(null);
-  const [session, setSession] = useState<AdaptiveSession | null>(null);
-  const [goal, setGoal] = useState("理解 Python 函数和控制流，并通过诊断题检查掌握情况");
-  const [daysUntilExam, setDaysUntilExam] = useState("7");
-  const [answers, setAnswers] = useState<Record<string, string>>({});
-  const [results, setResults] = useState<Record<string, AnswerResult>>({});
-  const [loadingCourse, setLoadingCourse] = useState(true);
-  const [starting, setStarting] = useState(false);
-  const [submitting, setSubmitting] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-
-  const questions = session?.questions ?? [];
-  const currentStage = stageIndex(session?.status || "new");
-  const allAnswered = questions.length > 0 && questions.every((question) => answers[question.id]);
-  const trace = useMemo(() => (session?.trace ?? []).slice(-8).reverse(), [session?.trace]);
-
-  const loadCourse = useCallback(async () => {
-    setLoadingCourse(true);
-    setError(null);
-    try {
-      setCourse(await getDemoCourse());
-    } catch (loadError) {
-      setError(errorMessage(loadError));
-    } finally {
-      setLoadingCourse(false);
-    }
-  }, []);
+  const [activeStep, setActiveStep] = useState(-1);
+  const [running, setRunning] = useState(false);
+  const [selectedAnswer, setSelectedAnswer] = useState("B");
 
   useEffect(() => {
-    void loadCourse();
-  }, [loadCourse]);
-
-  const handleStart = async () => {
-    if (!course || !goal.trim()) return;
-    setStarting(true);
-    setError(null);
-    setResults({});
-    setAnswers({});
-    try {
-      const nextSession = await startAdaptiveSession({
-        course_id: course.id,
-        goal: goal.trim(),
-        days_until_exam: daysUntilExam ? Number(daysUntilExam) : undefined,
-        learning_mode: "exam_prep",
+    if (!running) return undefined;
+    const timer = window.setInterval(() => {
+      setActiveStep((current) => {
+        if (current >= FLOW_STAGES.length - 1) {
+          setRunning(false);
+          return current;
+        }
+        return current + 1;
       });
-      setSession(nextSession);
-    } catch (startError) {
-      setError(errorMessage(startError));
-    } finally {
-      setStarting(false);
-    }
+    }, 1250);
+    return () => window.clearInterval(timer);
+  }, [running]);
+
+  const currentStage = activeStep >= 0 ? FLOW_STAGES[activeStep] : null;
+  const completed = activeStep >= FLOW_STAGES.length - 1;
+  const eventLog = useMemo(
+    () => FLOW_STAGES.filter((_, index) => index <= activeStep).map((stage) => `${stage.label}：${stage.title}`),
+    [activeStep],
+  );
+
+  const startDemo = () => {
+    setActiveStep(0);
+    setRunning(true);
   };
 
-  const handleSubmitAnswers = async () => {
-    if (!session || !course || !allAnswered || submitting) return;
-    setSubmitting(true);
-    setError(null);
-    try {
-      const submitted: Record<string, AnswerResult> = {};
-      for (const question of questions) {
-        submitted[question.id] = await submitAnswer(question.id, answers[question.id]);
-      }
-      setResults(submitted);
-      const nextSession = await advanceAdaptiveSession(session.session_id, course.id);
-      setSession(nextSession);
-      toast.success(nextSession.status === "completed" ? "本轮学习已完成" : "Evaluator 已根据答题结果更新下一步");
-    } catch (submitError) {
-      setError(errorMessage(submitError));
-    } finally {
-      setSubmitting(false);
-    }
-  };
-
-  const handleReset = async () => {
-    setSession(null);
-    setAnswers({});
-    setResults({});
-    setError(null);
-    await loadCourse();
+  const resetDemo = () => {
+    setActiveStep(-1);
+    setRunning(false);
+    setSelectedAnswer("B");
   };
 
   return (
     <main className="min-h-screen bg-background">
       <div className="mx-auto flex w-full max-w-6xl flex-col gap-8 px-4 py-8 sm:px-6 lg:px-10 lg:py-12">
         <header className="flex flex-col gap-5 sm:flex-row sm:items-start sm:justify-between">
-          <div className="max-w-3xl">
+          <div className="max-w-4xl">
             <div className="mb-4 flex items-center gap-2 text-sm text-muted-foreground">
               <Link href="/" className="transition-colors hover:text-foreground">OpenTutor</Link>
               <span>/</span>
@@ -155,206 +191,156 @@ export default function AdaptiveTutorDemoPage() {
               </div>
               <div>
                 <p className="text-sm font-medium uppercase tracking-[0.16em] text-brand">AdaptiveTutor</p>
-                <h1 className="text-3xl font-semibold tracking-tight text-foreground sm:text-4xl">一次体验完整的个性化学习闭环</h1>
+                <h1 className="text-3xl font-semibold tracking-tight text-foreground sm:text-4xl">一个可看懂的多智能体学习闭环</h1>
               </div>
             </div>
-            <p className="mt-4 max-w-2xl text-sm leading-6 text-muted-foreground sm:text-base">
-              从学习目标出发，由 Supervisor 调度 Planner、Tutor、Critic 和 Evaluator；你提交真实答题结果后，系统才会更新掌握度并决定补救还是继续前进。
+            <p className="mt-4 max-w-3xl text-sm leading-7 text-muted-foreground sm:text-base">
+              AdaptiveTutor 是一个面向课程学习的个性化助手：它会把学习目标拆解成计划，检索课程内容进行讲解，检查讲解质量，再用学生的真实答题结果更新掌握度和学习记忆。下一次会话不需要从零开始，而是从上一次留下的状态继续。
             </p>
           </div>
           <div className="flex shrink-0 gap-2">
-            <Button type="button" variant="outline" onClick={() => void handleReset()} disabled={starting || submitting}>
+            <button type="button" className="inline-flex h-10 items-center gap-2 rounded-full border border-border bg-background px-4 text-sm font-medium transition hover:bg-muted/40" onClick={resetDemo}>
               <RotateCcw className="size-4" />
-              重置演示
-            </Button>
-            <Button asChild variant="ghost">
-              <Link href="/setup">本地导入课程 <ArrowRight className="size-4" /></Link>
-            </Button>
+              重置
+            </button>
+            <Link href="/" className="inline-flex h-10 items-center gap-2 rounded-full px-4 text-sm font-medium text-muted-foreground transition hover:bg-muted/40 hover:text-foreground">
+              返回 OpenTutor <ArrowRight className="size-4" />
+            </Link>
           </div>
         </header>
 
-        {error && (
-          <div className="rounded-2xl border border-destructive/20 bg-destructive/5 px-5 py-4 text-sm text-destructive" role="alert">
-            {error}
+        <section className="rounded-3xl border border-border/70 bg-card p-6 shadow-sm sm:p-8">
+          <div className="flex flex-col gap-5 sm:flex-row sm:items-end sm:justify-between">
+            <div>
+              <p className="text-sm font-medium text-brand">先看懂，再开始演示</p>
+              <h2 className="mt-1 text-2xl font-semibold tracking-tight">这不是一次性生成答案，而是一条有状态的学习流程</h2>
+              <p className="mt-3 max-w-3xl text-sm leading-6 text-muted-foreground">
+                页面下方用一组固定的 PCA 学习数据模拟完整链路。它不调用后端和 LLM，适合在 GitHub Pages 上直接打开；每个阶段的 Artifact 都是为了帮助你理解真实系统中 Agent 之间如何交接信息。
+              </p>
+            </div>
+            <button type="button" className="inline-flex h-11 shrink-0 items-center justify-center gap-2 rounded-full bg-brand px-6 text-sm font-semibold text-brand-foreground shadow-sm transition hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-60" onClick={startDemo} disabled={running}>
+              <Play className="size-4 fill-current" />
+              {running ? "演示进行中…" : completed ? "重新演示" : "开始演示"}
+            </button>
           </div>
-        )}
+          <div className="mt-8 overflow-x-auto pb-2">
+            <div className="flex min-w-[900px] items-start gap-2">
+              {FLOW_STAGES.map((stage, index) => {
+                const status = index < activeStep ? "done" : index === activeStep ? "active" : "pending";
+                const Icon = stage.icon;
+                return (
+                  <div key={stage.key} className="flex min-w-[116px] flex-1 items-center gap-2">
+                    <div className={`flex min-h-[94px] w-full flex-col justify-between rounded-2xl border p-3 transition ${status === "active" ? "border-brand bg-brand-muted shadow-sm" : status === "done" ? "border-success/30 bg-success-muted" : "border-border/60 bg-background"}`}>
+                      <div className="flex items-center gap-2">
+                        <StatusIcon status={status} icon={Icon} />
+                        <span className="text-xs font-semibold">{stage.label}</span>
+                      </div>
+                      <p className="text-[11px] leading-4 text-muted-foreground">{stage.description}</p>
+                    </div>
+                    {index < FLOW_STAGES.length - 1 && <ArrowRight className="mt-10 size-4 shrink-0 text-muted-foreground" />}
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+          <p className="mt-2 text-xs text-muted-foreground">流程图：Supervisor 负责调度，专业 Agent 通过共享 Blackboard 交换结构化 Artifact。</p>
+        </section>
 
         <section className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_320px]">
           <div className="space-y-6">
-            {!session ? (
-              <section className="rounded-3xl border border-border/70 bg-card p-6 shadow-sm sm:p-8">
-                <div className="flex items-start gap-4">
-                  <div className="rounded-2xl bg-brand-muted p-3 text-brand"><BookOpen className="size-5" /></div>
-                  <div>
-                    <p className="text-sm font-medium text-muted-foreground">预置课程</p>
-                    <h2 className="mt-1 text-xl font-semibold text-foreground">{loadingCourse ? "正在准备示例课程…" : course?.name || "示例课程"}</h2>
-                    <p className="mt-2 text-sm leading-6 text-muted-foreground">无需上传 PDF，先用内置课程体验真实的 Agent 编排、诊断题和学习状态更新。</p>
-                  </div>
-                </div>
-                <div className="mt-8 grid gap-5 sm:grid-cols-[minmax(0,1fr)_180px]">
-                  <label className="space-y-2">
-                    <span className="text-sm font-medium">这次想达成什么目标？</span>
-                    <textarea
-                      value={goal}
-                      onChange={(event) => setGoal(event.target.value)}
-                      rows={4}
-                      maxLength={2000}
-                      className="w-full resize-none rounded-2xl border border-input bg-background px-4 py-3 text-sm leading-6 outline-none transition focus:border-ring focus:ring-2 focus:ring-ring/30"
-                    />
-                  </label>
-                  <label className="space-y-2">
-                    <span className="text-sm font-medium">距离考试（天）</span>
-                    <input
-                      value={daysUntilExam}
-                      onChange={(event) => setDaysUntilExam(event.target.value.replace(/[^0-9]/g, ""))}
-                      inputMode="numeric"
-                      min={1}
-                      max={365}
-                      className="w-full rounded-2xl border border-input bg-background px-4 py-3 text-sm outline-none transition focus:border-ring focus:ring-2 focus:ring-ring/30"
-                    />
-                    <p className="text-xs leading-5 text-muted-foreground">会作为 Planner 的时间约束。</p>
-                  </label>
-                </div>
-                <Button className="mt-6 h-11 rounded-full px-6" onClick={() => void handleStart()} disabled={loadingCourse || !course || !goal.trim() || starting}>
-                  {starting ? <><Loader2 className="size-4 animate-spin" /> Agent 正在准备学习会话…</> : <>开始 Adaptive 学习 <ArrowRight className="size-4" /></>}
-                </Button>
-                {starting && <p className="mt-3 text-xs text-muted-foreground">首次运行会依次调用 Planner、Tutor、Critic 和测验生成，可能需要几十秒。</p>}
-              </section>
-            ) : (
-              <>
-                <section className="rounded-3xl border border-border/70 bg-card p-6 shadow-sm sm:p-8">
-                  <div className="flex flex-wrap items-start justify-between gap-3">
-                    <div>
-                      <p className="text-sm text-muted-foreground">当前主题</p>
-                      <h2 className="mt-1 text-2xl font-semibold text-foreground">{session.current_topic || "正在解析课程主题"}</h2>
-                    </div>
-                    <Badge variant={session.status === "completed" ? "default" : "outline"}>{session.status}</Badge>
-                  </div>
-                  <div className="mt-7 grid gap-3 sm:grid-cols-4">
-                    {STAGES.map((stage, index) => {
-                      const done = currentStage > index || session.status === "completed";
-                      const active = currentStage === index && session.status !== "completed";
-                      return (
-                        <div key={stage.key} className={`rounded-2xl border p-3 ${active ? "border-brand bg-brand-muted" : "border-border/60 bg-background"}`}>
-                          <div className="flex items-center gap-2">
-                            {done ? <Check className="size-4 text-success" /> : active ? <Loader2 className="size-4 animate-spin text-brand" /> : <CircleDot className="size-4 text-muted-foreground" />}
-                            <span className="text-sm font-medium">{stage.label}</span>
-                          </div>
-                          <p className="mt-2 text-xs leading-5 text-muted-foreground">{stage.description}</p>
-                        </div>
-                      );
-                    })}
-                  </div>
-                </section>
-
-                {session.plan && (
-                  <section className="rounded-3xl border border-border/70 bg-card p-6 shadow-sm sm:p-8">
-                    <div className="mb-4 flex items-center justify-between gap-3">
-                      <h2 className="text-lg font-semibold">Planner 学习计划</h2>
-                      <Badge variant="outline">结构化 Artifact</Badge>
-                    </div>
-                    <ArtifactText content={session.plan} />
-                  </section>
-                )}
-
-                {session.teaching && (
-                  <section className="rounded-3xl border border-border/70 bg-card p-6 shadow-sm sm:p-8">
-                    <div className="mb-4 flex items-center justify-between gap-3">
-                      <h2 className="text-lg font-semibold">Tutor 课程讲解</h2>
-                      <Badge variant="outline">RAG + Skills</Badge>
-                    </div>
-                    <ArtifactText content={session.teaching} />
-                  </section>
-                )}
-
-                {questions.length > 0 && session.status !== "completed" && (
-                  <section className="rounded-3xl border border-border/70 bg-card p-6 shadow-sm sm:p-8">
-                    <div className="mb-6 flex flex-wrap items-end justify-between gap-3">
-                      <div>
-                        <p className="text-sm text-muted-foreground">真实答题结果驱动下一步</p>
-                        <h2 className="mt-1 text-xl font-semibold">诊断题</h2>
-                      </div>
-                      <Badge variant="outline">{Object.keys(answers).length}/{questions.length} 已选择</Badge>
-                    </div>
-                    <div className="space-y-6">
-                      {questions.map((question, index) => (
-                        <fieldset key={question.id} className="space-y-3 rounded-2xl border border-border/60 p-4 sm:p-5">
-                          <legend className="px-1 text-sm font-medium leading-6">{index + 1}. {question.question}</legend>
-                          <div className="grid gap-2 sm:grid-cols-2">
-                            {Object.keys(question.options || {}).sort().map((key) => {
-                              const selected = answers[question.id] === key;
-                              const result = results[question.id];
-                              const correct = result?.is_correct && selected;
-                              const wrong = result && selected && !result.is_correct;
-                              return (
-                                <label key={key} className={`flex cursor-pointer items-start gap-3 rounded-xl border px-3 py-3 text-sm transition ${selected ? "border-brand bg-brand-muted" : "border-border/60 hover:border-border hover:bg-muted/20"} ${correct ? "border-success bg-success-muted" : ""} ${wrong ? "border-destructive bg-destructive/5" : ""}`}>
-                                  <input
-                                    type="radio"
-                                    name={`question-${question.id}`}
-                                    value={key}
-                                    checked={selected}
-                                    onChange={() => setAnswers((current) => ({ ...current, [question.id]: key }))}
-                                    disabled={submitting || Boolean(results[question.id])}
-                                    className="mt-0.5 accent-[var(--brand)]"
-                                  />
-                                  <span>{answerOption(question, key)}</span>
-                                </label>
-                              );
-                            })}
-                          </div>
-                          {results[question.id]?.explanation && <p className="rounded-xl bg-muted/30 px-3 py-2 text-xs leading-5 text-muted-foreground">{results[question.id].explanation}</p>}
-                        </fieldset>
-                      ))}
-                    </div>
-                    <Button className="mt-6 h-11 rounded-full px-6" onClick={() => void handleSubmitAnswers()} disabled={!allAnswered || submitting}>
-                      {submitting ? <><Loader2 className="size-4 animate-spin" /> Evaluator 分析中…</> : <>提交答题并继续 <ArrowRight className="size-4" /></>}
-                    </Button>
-                  </section>
-                )}
-
-                {session.status === "completed" && (
-                  <section className="rounded-3xl border border-success/30 bg-success-muted p-6 shadow-sm sm:p-8">
+            <section className="rounded-3xl border border-border/70 bg-card p-6 shadow-sm sm:p-8">
+              {currentStage ? (
+                <>
+                  <div className="flex flex-wrap items-start justify-between gap-4">
                     <div className="flex items-start gap-3">
-                      <div className="rounded-full bg-success p-2 text-success-foreground"><Check className="size-5" /></div>
+                      <div className={`flex size-11 items-center justify-center rounded-2xl ${currentStage.accent}`}>
+                        <currentStage.icon className="size-5" />
+                      </div>
                       <div>
-                        <h2 className="text-xl font-semibold">本轮 Adaptive 学习已完成</h2>
-                        <p className="mt-2 text-sm leading-6 text-muted-foreground">答题结果已经写入学习状态。点击“重置演示”可以重新体验一轮。</p>
+                        <p className="text-sm font-medium text-brand">正在运行 · {currentStage.agent}</p>
+                        <h2 className="mt-1 text-2xl font-semibold">{currentStage.title}</h2>
                       </div>
                     </div>
-                  </section>
-                )}
-              </>
+                    <span className="rounded-full border border-border px-3 py-1 text-xs text-muted-foreground">阶段 {activeStep + 1} / {FLOW_STAGES.length}</span>
+                  </div>
+                  <p className="mt-4 text-sm leading-6 text-muted-foreground">{currentStage.description}</p>
+                  <div className="mt-6 grid gap-3">
+                    {ARTIFACTS[currentStage.key].map((artifact) => (
+                      <div key={artifact.label} className="grid gap-1 rounded-2xl border border-border/60 bg-background px-4 py-3 sm:grid-cols-[150px_minmax(0,1fr)] sm:items-start">
+                        <span className="text-xs font-semibold uppercase tracking-[0.08em] text-muted-foreground">{artifact.label}</span>
+                        <span className="text-sm leading-6 text-foreground">{artifact.value}</span>
+                      </div>
+                    ))}
+                  </div>
+                  {currentStage.key === "quiz" && (
+                    <div className="mt-6 rounded-2xl border border-brand/20 bg-brand-muted p-4">
+                      <p className="text-sm font-medium">选择一个预设答案，观察 Evaluator 如何读取结果：</p>
+                      <div className="mt-3 flex flex-wrap gap-2">
+                        {["A：让所有特征变成 0", "B：让协方差反映相对均值的变化", "C：删除方差最小的特征"].map((option) => {
+                          const key = option.slice(0, 1);
+                          return (
+                            <button key={key} type="button" onClick={() => setSelectedAnswer(key)} className={`rounded-xl border px-3 py-2 text-left text-xs transition ${selectedAnswer === key ? "border-brand bg-background font-medium text-foreground" : "border-border/60 bg-background/60 text-muted-foreground hover:border-brand/50"}`}>
+                              {option}
+                            </button>
+                          );
+                        })}
+                      </div>
+                      <p className="mt-3 text-xs text-muted-foreground">当前答案：{selectedAnswer} · 演示脚本将 B 视为正确答案。</p>
+                    </div>
+                  )}
+                </>
+              ) : (
+                <div className="flex min-h-[280px] flex-col items-center justify-center text-center">
+                  <div className="flex size-14 items-center justify-center rounded-2xl bg-brand-muted text-brand"><Sparkles className="size-7" /></div>
+                  <h2 className="mt-5 text-2xl font-semibold">点击“开始演示”查看完整链路</h2>
+                  <p className="mt-3 max-w-xl text-sm leading-6 text-muted-foreground">你会看到每个 Agent 在什么时候被调用、产出什么信息，以及这些信息如何影响下一步学习决策。</p>
+                </div>
+              )}
+            </section>
+
+            {completed && (
+              <section className="rounded-3xl border border-success/30 bg-success-muted p-6 shadow-sm sm:p-8">
+                <div className="flex items-start gap-3">
+                  <div className="rounded-full bg-success p-2 text-success-foreground"><Check className="size-5" /></div>
+                  <div>
+                    <h2 className="text-xl font-semibold">一次完整的 AdaptiveTutor 闭环完成</h2>
+                    <p className="mt-2 text-sm leading-6 text-muted-foreground">系统没有把 mastery 当作模型的一句判断，而是把答题结果、错因分析和有效策略一起写回 Learner Memory，供下一次会话恢复。</p>
+                  </div>
+                </div>
+              </section>
             )}
           </div>
 
           <aside className="space-y-6">
             <section className="rounded-3xl border border-border/70 bg-card p-5 shadow-sm">
               <div className="flex items-center justify-between gap-3">
-                <h2 className="font-semibold">运行轨迹</h2>
-                <Badge variant="outline">共享 Blackboard</Badge>
+                <h2 className="font-semibold">演示轨迹</h2>
+                <span className="rounded-full border border-border px-2.5 py-1 text-[11px] text-muted-foreground">固定脚本</span>
               </div>
-              {trace.length === 0 ? (
-                <p className="mt-4 text-sm leading-6 text-muted-foreground">开始一次学习会话后，这里会显示各 Agent 的可验证事件。</p>
+              {eventLog.length === 0 ? (
+                <p className="mt-4 text-sm leading-6 text-muted-foreground">还没有开始。点击上方按钮后，这里会按时间顺序记录每个阶段。</p>
               ) : (
                 <ol className="mt-4 space-y-3">
-                  {trace.map((item, index) => (
-                    <li key={`${String(item.at)}-${index}`} className="relative border-l border-border/70 pl-4">
-                      <span className="absolute -left-1.5 top-1 size-2.5 rounded-full bg-brand" />
-                      <p className="text-xs font-medium text-foreground">{traceLabel(item.agent)}</p>
-                      <p className="mt-0.5 text-xs leading-5 text-muted-foreground">{String(item.event || "完成一步")}</p>
+                  {eventLog.map((event, index) => (
+                    <li key={event} className="relative border-l border-border/70 pl-4">
+                      <span className={`absolute -left-1.5 top-1 size-2.5 rounded-full ${index === activeStep ? "bg-brand" : "bg-success"}`} />
+                      <p className="text-xs leading-5 text-foreground">{event}</p>
                     </li>
                   ))}
                 </ol>
               )}
             </section>
             <section className="rounded-3xl border border-border/70 bg-secondary/60 p-5">
-              <h2 className="font-semibold">这个 Demo 展示什么？</h2>
+              <h2 className="font-semibold">和真实系统的对应关系</h2>
               <ul className="mt-4 space-y-3 text-sm leading-6 text-muted-foreground">
-                <li>• Planner 输出学习目标、checkpoint 和课程证据。</li>
-                <li>• Tutor 读取课程 RAG 和学习偏好生成讲解。</li>
-                <li>• Critic 检查主题、证据和错因覆盖。</li>
-                <li>• Evaluator 只根据真实答题结果更新 mastery。</li>
+                <li>• 真实系统会调用 LLM 和课程 RAG；本页用固定 Artifact 展示交接协议。</li>
+                <li>• 真实系统会等待 PracticeResult；本页把答题结果预置成可切换的选项。</li>
+                <li>• 真实系统会持久化 Learner Memory；本页用最终卡片展示写回内容。</li>
               </ul>
+            </section>
+            <section className="rounded-3xl border border-dashed border-border p-5">
+              <p className="text-xs font-medium uppercase tracking-[0.12em] text-muted-foreground">No API required</p>
+              <p className="mt-2 text-sm leading-6 text-muted-foreground">这是一个静态 GitHub Pages 演示，不包含密钥，也不会产生 LLM 调用费用。</p>
             </section>
           </aside>
         </section>

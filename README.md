@@ -55,13 +55,13 @@ Open [http://localhost:3001](http://localhost:3001). Done.
 
 ### AdaptiveTutor demo
 
-After starting the backend and web app, open [http://localhost:3001/demo](http://localhost:3001/demo) to try the complete AdaptiveTutor loop on the built-in course:
+Open the no-API static experience page at [https://algenlab.github.io/adaptive-tutor/](https://algenlab.github.io/adaptive-tutor/), or visit [http://localhost:3001/demo](http://localhost:3001/demo) after starting the web app:
 
 ```text
 Supervisor → Planner → Tutor + RAG → Critic → Diagnostic Quiz → Evaluator → Learner Memory
 ```
 
-The page automatically prepares the `Python Basics · Quick Start` sample course. Submit the real diagnostic answers to let Evaluator update the learning state and choose the next action.
+The page explains the architecture first, then plays a fixed PCA example through every stage. It is safe to share as a GitHub Pages demo: no API key, backend, or LLM call is needed. The local `/demo` route shows the same static experience inside the web app.
 
 > No Docker? Use `bash scripts/quickstart.sh` instead — it handles Python venv, npm install, DB setup, and starts both servers.
 

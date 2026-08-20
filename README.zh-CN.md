@@ -52,13 +52,13 @@ docker compose up -d --build
 
 ### AdaptiveTutor 体验页
 
-启动前后端后，打开 [http://localhost:3001/demo](http://localhost:3001/demo)，可以直接体验预置课程上的完整 AdaptiveTutor 闭环：
+可以直接打开 GitHub Pages 静态体验页：[https://algenlab.github.io/adaptive-tutor/](https://algenlab.github.io/adaptive-tutor/)。本地启动 Web 后，也可以访问 [http://localhost:3001/demo](http://localhost:3001/demo)：
 
 ```text
 Supervisor → Planner → Tutor + RAG → Critic → 诊断题 → Evaluator → Learner Memory
 ```
 
-体验页会自动准备 `Python Basics · Quick Start` 示例课程，不需要先上传 PDF。提交真实答题结果后，系统才会继续评估并更新学习状态。
+页面先解释 AdaptiveTutor 是什么，再用固定的 PCA 学习案例播放完整流程。它不调用后端、不需要 API Key，也不会产生 LLM 费用，适合作为 GitHub 项目的公开演示页；本地 `/demo` 路由展示同一套静态交互。
 
 > 没有 Docker？用 `bash scripts/quickstart.sh` —— 自动处理 Python 虚拟环境、npm 安装、数据库初始化，并启动前后端服务。
 

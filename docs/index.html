@@ -1,0 +1,257 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="description" content="AdaptiveTutor 多智能体个性化学习助手静态演示" />
+    <title>AdaptiveTutor · 多智能体学习闭环 Demo</title>
+    <style>
+      :root {
+        color-scheme: light;
+        --bg: #f7f8fc;
+        --card: #ffffff;
+        --ink: #182033;
+        --muted: #68728a;
+        --line: #e5e8f0;
+        --brand: #635bff;
+        --brand-soft: #efefff;
+        --success: #0c9f72;
+        --success-soft: #e8faf4;
+        --shadow: 0 18px 50px rgba(34, 43, 76, .08);
+      }
+      * { box-sizing: border-box; }
+      body {
+        margin: 0;
+        min-height: 100vh;
+        background: radial-gradient(circle at 15% 0%, #eeeefe 0, transparent 30%), var(--bg);
+        color: var(--ink);
+        font: 15px/1.65 Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      }
+      button { font: inherit; }
+      .container { width: min(1120px, calc(100% - 32px)); margin: 0 auto; padding: 44px 0 64px; }
+      .topbar { display: flex; justify-content: space-between; align-items: flex-start; gap: 20px; }
+      .crumb { color: var(--muted); font-size: 13px; margin-bottom: 18px; }
+      .crumb a { color: inherit; }
+      .eyebrow { color: var(--brand); font-weight: 700; letter-spacing: .16em; text-transform: uppercase; font-size: 12px; }
+      h1, h2, h3, p { margin: 0; }
+      h1 { margin-top: 5px; font-size: clamp(30px, 5vw, 48px); line-height: 1.16; letter-spacing: -.04em; }
+      h2 { font-size: clamp(22px, 3vw, 30px); line-height: 1.25; letter-spacing: -.025em; }
+      .lead { color: var(--muted); max-width: 760px; margin-top: 18px; font-size: 16px; }
+      .actions { display: flex; gap: 9px; flex-wrap: wrap; }
+      .button { border: 1px solid var(--line); background: #fff; color: var(--ink); border-radius: 999px; padding: 10px 17px; cursor: pointer; font-weight: 650; transition: .2s ease; }
+      .button:hover { transform: translateY(-1px); box-shadow: 0 7px 18px rgba(25, 34, 61, .08); }
+      .button.primary { background: var(--brand); color: #fff; border-color: var(--brand); }
+      .button:disabled { cursor: not-allowed; opacity: .58; transform: none; box-shadow: none; }
+      .panel { margin-top: 34px; background: var(--card); border: 1px solid var(--line); border-radius: 26px; padding: clamp(22px, 4vw, 36px); box-shadow: var(--shadow); }
+      .panel-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 20px; }
+      .muted { color: var(--muted); }
+      .small { font-size: 12px; }
+      .panel-copy { margin-top: 12px; color: var(--muted); max-width: 760px; }
+      .flow-wrap { overflow-x: auto; padding-bottom: 5px; margin-top: 30px; }
+      .flow { display: flex; align-items: stretch; gap: 9px; min-width: 930px; }
+      .flow-node { min-width: 124px; flex: 1; border: 1px solid var(--line); border-radius: 17px; padding: 13px; min-height: 105px; display: flex; flex-direction: column; justify-content: space-between; transition: .3s ease; }
+      .flow-node.active { border-color: var(--brand); background: var(--brand-soft); box-shadow: 0 8px 24px rgba(99, 91, 255, .14); }
+      .flow-node.done { border-color: #b6ead9; background: var(--success-soft); }
+      .flow-label { display: flex; align-items: center; gap: 8px; font-weight: 750; font-size: 13px; }
+      .dot { width: 10px; height: 10px; border-radius: 50%; background: #bbc2d3; flex: 0 0 auto; }
+      .active .dot { background: var(--brand); box-shadow: 0 0 0 4px rgba(99,91,255,.13); }
+      .done .dot { background: var(--success); }
+      .flow-desc { color: var(--muted); font-size: 12px; line-height: 1.45; }
+      .arrow { color: #a4acc0; align-self: center; font-size: 18px; }
+      .caption { color: var(--muted); font-size: 12px; margin-top: 10px; }
+      .layout { display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: 24px; margin-top: 24px; }
+      .artifact-panel { min-height: 420px; }
+      .empty { min-height: 350px; display: grid; place-items: center; text-align: center; color: var(--muted); }
+      .empty-mark { display: grid; place-items: center; width: 58px; height: 58px; background: var(--brand-soft); color: var(--brand); border-radius: 19px; font-size: 26px; margin: 0 auto 16px; }
+      .stage-head { display: flex; justify-content: space-between; gap: 15px; align-items: flex-start; }
+      .stage-kicker { color: var(--brand); font-weight: 700; font-size: 13px; }
+      .stage-title { margin-top: 4px; font-size: 26px; line-height: 1.25; letter-spacing: -.025em; }
+      .stage-number { white-space: nowrap; color: var(--muted); font-size: 12px; border: 1px solid var(--line); border-radius: 999px; padding: 5px 10px; }
+      .stage-description { color: var(--muted); margin-top: 14px; }
+      .artifacts { display: grid; gap: 10px; margin-top: 24px; }
+      .artifact { border: 1px solid var(--line); border-radius: 15px; padding: 13px 15px; display: grid; grid-template-columns: 145px minmax(0, 1fr); gap: 10px; background: #fcfcfe; }
+      .artifact-label { color: var(--muted); font-size: 11px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; }
+      .artifact-value { font-size: 14px; }
+      .quiz { margin-top: 20px; border: 1px solid #d9d7ff; background: var(--brand-soft); border-radius: 16px; padding: 15px; }
+      .options { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+      .option { border: 1px solid var(--line); background: #fff; border-radius: 11px; padding: 8px 10px; text-align: left; cursor: pointer; color: var(--muted); font-size: 12px; }
+      .option.selected { border-color: var(--brand); color: var(--ink); font-weight: 700; }
+      .trace, .note { background: var(--card); border: 1px solid var(--line); border-radius: 22px; padding: 20px; }
+      .trace + .note, .note + .note { margin-top: 18px; }
+      .trace-title { display: flex; justify-content: space-between; gap: 10px; align-items: center; }
+      .pill { border: 1px solid var(--line); border-radius: 999px; color: var(--muted); font-size: 11px; padding: 3px 8px; }
+      .trace-list { list-style: none; padding: 0; margin: 17px 0 0; }
+      .trace-list li { position: relative; border-left: 1px solid var(--line); padding: 0 0 13px 16px; color: var(--muted); font-size: 12px; }
+      .trace-list li:last-child { padding-bottom: 0; }
+      .trace-list li::before { content: ""; position: absolute; left: -5px; top: 4px; width: 9px; height: 9px; border-radius: 50%; background: var(--success); }
+      .trace-list li.current { color: var(--ink); }
+      .trace-list li.current::before { background: var(--brand); box-shadow: 0 0 0 4px rgba(99,91,255,.13); }
+      .note ul { padding-left: 18px; margin: 13px 0 0; color: var(--muted); font-size: 13px; }
+      .note li + li { margin-top: 8px; }
+      .footer { text-align: center; color: var(--muted); font-size: 12px; margin-top: 35px; }
+      @media (max-width: 820px) {
+        .topbar { flex-direction: column; }
+        .layout { grid-template-columns: 1fr; }
+        .panel-head { align-items: flex-start; flex-direction: column; }
+      }
+      @media (max-width: 520px) {
+        .container { width: min(100% - 22px, 1120px); padding-top: 25px; }
+        .panel { border-radius: 20px; padding: 19px; }
+        .artifact { grid-template-columns: 1fr; gap: 3px; }
+      }
+    </style>
+  </head>
+  <body>
+    <main class="container">
+      <header class="topbar">
+        <div>
+          <div class="crumb"><a href="https://github.com/algenlab/adaptive-tutor">AdaptiveTutor</a> / Demo</div>
+          <div class="eyebrow">AdaptiveTutor · Static Experience</div>
+          <h1>一个可看懂的多智能体学习闭环</h1>
+          <p class="lead">AdaptiveTutor 是一个面向课程学习的个性化助手：把目标拆成计划，用课程证据讲解，检查讲解质量，再用真实答题结果更新掌握度和长期记忆。</p>
+        </div>
+        <div class="actions">
+          <button id="reset-button" class="button" type="button">↻ 重置</button>
+          <a class="button" href="https://github.com/algenlab/adaptive-tutor">查看源码 ↗</a>
+        </div>
+      </header>
+
+      <section class="panel">
+        <div class="panel-head">
+          <div>
+            <div class="eyebrow" style="letter-spacing:.08em;text-transform:none">先看懂，再开始演示</div>
+            <h2 style="margin-top:4px">这不是一次性生成答案，而是一条有状态的学习流程</h2>
+            <p class="panel-copy">下面用一组固定的 PCA 学习数据模拟完整链路。它不调用后端和 LLM，适合直接在 GitHub Pages 上打开；每个 Artifact 对应真实系统中 Agent 之间交接的信息。</p>
+          </div>
+          <button id="start-button" class="button primary" type="button">▶ 开始演示</button>
+        </div>
+        <div class="flow-wrap">
+          <div id="flow" class="flow"></div>
+        </div>
+        <p class="caption">流程图：Supervisor 负责调度，专业 Agent 通过共享 Blackboard 交换结构化 Artifact。</p>
+      </section>
+
+      <section class="layout">
+        <section class="panel artifact-panel" style="margin-top:0">
+          <div id="stage-content" class="empty">
+            <div>
+              <div class="empty-mark">✦</div>
+              <h2>点击“开始演示”查看完整链路</h2>
+              <p style="margin-top:10px">你会看到每个 Agent 什么时候被调用、产出什么信息，以及这些信息如何影响下一步学习决策。</p>
+            </div>
+          </div>
+        </section>
+        <aside>
+          <section class="trace">
+            <div class="trace-title"><strong>演示轨迹</strong><span class="pill">固定脚本</span></div>
+            <p id="trace-empty" class="muted small" style="margin-top:14px">还没有开始。点击上方按钮后，这里会按时间顺序记录每个阶段。</p>
+            <ol id="trace-list" class="trace-list"></ol>
+          </section>
+          <section class="note">
+            <strong>和真实系统的对应关系</strong>
+            <ul>
+              <li>真实系统会调用 LLM 和课程 RAG；本页用固定 Artifact 展示交接协议。</li>
+              <li>真实系统会等待 PracticeResult；本页把答题结果预置成可切换的选项。</li>
+              <li>真实系统会持久化 Learner Memory；本页用最终卡片展示写回内容。</li>
+            </ul>
+          </section>
+          <section class="note">
+            <div class="eyebrow" style="letter-spacing:.1em">No API required</div>
+            <p class="muted small" style="margin-top:6px">这是一个静态 GitHub Pages 演示，不包含密钥，也不会产生 LLM 调用费用。</p>
+          </section>
+        </aside>
+      </section>
+      <p class="footer">AdaptiveTutor · OpenTutor 二次开发的多智能体个性化学习助手</p>
+    </main>
+
+    <script>
+      const stages = [
+        { key: "supervisor", label: "Supervisor", title: "识别目标并决定下一步", description: "读取学习目标、已有掌握度和历史错因，只在合法动作中选择路径。", agent: "Hybrid Supervisor", artifacts: [["输入", "目标：理解 PCA 投影，并准备考试"], ["状态", "mastery = 0.35 · 历史错因 = conceptual"], ["决策", "允许动作中选择 Planner → Tutor → Quiz"]] },
+        { key: "planner", label: "Planner", title: "生成可执行学习计划", description: "把“理解 PCA”拆成目标、检查点和课程证据引用。", agent: "Planner · ReAct", artifacts: [["focus_topic_id", "linear-algebra / pca-projection"], ["objectives", "理解最大方差方向；区分投影与特征选择"], ["checkpoint", "能解释为什么选择最大方差方向"]] },
+        { key: "tutor", label: "Tutor + RAG", title: "基于课程证据进行讲解", description: "检索课程片段，结合学习偏好选择 worked example 策略。", agent: "Tutor · Agentic RAG", artifacts: [["课程证据", "Lecture_03/PCA §2：中心化、协方差矩阵、投影方向"], ["Skill", "worked_example + analogy（二维点云例子）"], ["讲解", "先把点云平移到原点，再寻找能保留最多方差的投影方向。"]] },
+        { key: "critic", label: "Critic", title: "检查讲解是否真的对题", description: "验证主题、课程证据、历史错因和偏好是否覆盖，必要时只修订一次。", agent: "Critic · Verifier", artifacts: [["主题一致", "通过 · topic_id 与 Planner 一致"], ["证据覆盖", "通过 · 引用了课程片段 Lecture_03/PCA"], ["修订", "通过 · 补充“投影不是删除特征”的对比例子"]] },
+        { key: "quiz", label: "Diagnostic Quiz", title: "用真实答题结果做判断", description: "不是让模型猜掌握度，而是等待学生提交诊断题答案。", agent: "Quiz · PracticeResult", artifacts: [["诊断题", "PCA 为什么通常要先对特征做中心化？"], ["预设答案", "B · 让协方差反映相对均值的变化"], ["护栏", "答案提交前不更新 mastery，也不触发补救"]] },
+        { key: "evaluator", label: "Evaluator", title: "更新 mastery 并决定补救", description: "程序先计算对错和掌握度变化，LLM 再分析错因并推荐教学策略。", agent: "Evaluator · Misconception Analysis", artifacts: [["PracticeResult", "1 / 1 正确 · accuracy = 1.00"], ["mastery", "0.35 → 0.67 · 仍低于前进阈值 0.75"], ["下一步", "保留主题，安排一次 worked example 补救"]] },
+        { key: "memory", label: "Learner Memory", title: "把结果带到下一次会话", description: "持久化主题、mastery、错因和有效策略，让下一次“继续学习”有上下文。", agent: "Learner Memory · Blackboard", artifacts: [["结构化事实", "topic=pca-projection · mastery=0.67 · error=conceptual"], ["策略效果", "worked_example：本轮有效 · accuracy_before=0.35"], ["下次恢复", "继续 PCA 投影；优先使用二维几何例子"]] }
+      ];
+      let activeStep = -1;
+      let running = false;
+      let timer = null;
+      let selectedAnswer = "B";
+      const flow = document.getElementById("flow");
+      const content = document.getElementById("stage-content");
+      const traceList = document.getElementById("trace-list");
+      const traceEmpty = document.getElementById("trace-empty");
+      const startButton = document.getElementById("start-button");
+
+      function renderFlow() {
+        flow.innerHTML = stages.map((stage, index) => {
+          const status = index < activeStep ? "done" : index === activeStep ? "active" : "";
+          return `<div class="flow-node ${status}"><div class="flow-label"><span class="dot"></span>${stage.label}</div><div class="flow-desc">${stage.description}</div></div>${index < stages.length - 1 ? '<span class="arrow">→</span>' : ''}`;
+        }).join("");
+      }
+
+      function renderTrace() {
+        const visible = stages.slice(0, Math.max(activeStep + 1, 0));
+        traceEmpty.style.display = visible.length ? "none" : "block";
+        traceList.innerHTML = visible.map((stage, index) => `<li class="${index === activeStep ? "current" : ""}">${stage.label}：${stage.title}</li>`).join("");
+      }
+
+      function renderContent() {
+        if (activeStep < 0) {
+          content.className = "empty";
+          content.innerHTML = '<div><div class="empty-mark">✦</div><h2>点击“开始演示”查看完整链路</h2><p style="margin-top:10px">你会看到每个 Agent 什么时候被调用、产出什么信息，以及这些信息如何影响下一步学习决策。</p></div>';
+          return;
+        }
+        const stage = stages[activeStep];
+        const cards = stage.artifacts.map(([label, value]) => `<div class="artifact"><span class="artifact-label">${label}</span><span class="artifact-value">${value}</span></div>`).join("");
+        const quiz = stage.key === "quiz" ? `<div class="quiz"><strong>选择一个预设答案，观察 Evaluator 如何读取结果：</strong><div class="options">${[["A", "让所有特征变成 0"], ["B", "让协方差反映相对均值的变化"], ["C", "删除方差最小的特征"]].map(([key, label]) => `<button type="button" class="option ${selectedAnswer === key ? "selected" : ""}" data-answer="${key}">${key}：${label}</button>`).join("")}</div><p class="muted small" style="margin-top:10px">当前答案：${selectedAnswer} · 演示脚本将 B 视为正确答案。</p></div>` : "";
+        content.className = "";
+        content.innerHTML = `<div class="stage-head"><div><div class="stage-kicker">正在运行 · ${stage.agent}</div><h2 class="stage-title">${stage.title}</h2></div><span class="stage-number">阶段 ${activeStep + 1} / ${stages.length}</span></div><p class="stage-description">${stage.description}</p><div class="artifacts">${cards}</div>${quiz}`;
+        content.querySelectorAll("[data-answer]").forEach((button) => button.addEventListener("click", () => { selectedAnswer = button.dataset.answer; renderContent(); }));
+        if (activeStep === stages.length - 1) {
+          content.insertAdjacentHTML("beforeend", '<div class="quiz" style="border-color:#b6ead9;background:#e8faf4;margin-top:24px"><strong>✓ 一次完整的 AdaptiveTutor 闭环完成</strong><p class="muted small" style="margin-top:6px">答题结果、错因分析和有效策略已写回 Learner Memory，供下一次会话恢复。</p></div>');
+        }
+      }
+
+      function render() {
+        renderFlow();
+        renderTrace();
+        renderContent();
+        startButton.disabled = running;
+        startButton.textContent = running ? "演示进行中…" : activeStep === stages.length - 1 ? "↻ 重新演示" : "▶ 开始演示";
+      }
+
+      function start() {
+        if (running) return;
+        activeStep = 0;
+        running = true;
+        render();
+        timer = window.setInterval(() => {
+          if (activeStep >= stages.length - 1) {
+            window.clearInterval(timer);
+            timer = null;
+            running = false;
+            render();
+            return;
+          }
+          activeStep += 1;
+          render();
+        }, 1250);
+      }
+
+      function reset() {
+        if (timer) window.clearInterval(timer);
+        timer = null;
+        running = false;
+        activeStep = -1;
+        selectedAnswer = "B";
+        render();
+      }
+
+      document.getElementById("start-button").addEventListener("click", start);
+      document.getElementById("reset-button").addEventListener("click", reset);
+      render();
+    </script>
+  </body>
+</html>
