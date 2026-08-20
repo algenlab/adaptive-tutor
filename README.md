@@ -55,7 +55,7 @@ Open [http://localhost:3001](http://localhost:3001). Done.
 
 ### AdaptiveTutor demo
 
-Open the no-API static experience page at [https://algenlab.github.io/adaptive-tutor/](https://algenlab.github.io/adaptive-tutor/), or visit [http://localhost:3001/demo](http://localhost:3001/demo) after starting the web app:
+After enabling GitHub Pages once (repository **Settings → Pages → Build and deployment → Source: GitHub Actions**), open the no-API static experience page at [https://algenlab.github.io/adaptive-tutor/](https://algenlab.github.io/adaptive-tutor/). Locally, visit [http://localhost:3001/demo](http://localhost:3001/demo) after starting the web app:
 
 ```text
 Supervisor → Planner → Tutor + RAG → Critic → Diagnostic Quiz → Evaluator → Learner Memory

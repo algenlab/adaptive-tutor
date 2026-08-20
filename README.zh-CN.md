@@ -52,7 +52,7 @@ docker compose up -d --build
 
 ### AdaptiveTutor 体验页
 
-可以直接打开 GitHub Pages 静态体验页：[https://algenlab.github.io/adaptive-tutor/](https://algenlab.github.io/adaptive-tutor/)。本地启动 Web 后，也可以访问 [http://localhost:3001/demo](http://localhost:3001/demo)：
+第一次使用时，请在仓库 **Settings → Pages → Build and deployment → Source** 选择 **GitHub Actions**，等待工作流完成后即可打开 GitHub Pages 静态体验页：[https://algenlab.github.io/adaptive-tutor/](https://algenlab.github.io/adaptive-tutor/)。本地启动 Web 后，也可以访问 [http://localhost:3001/demo](http://localhost:3001/demo)：
 
 ```text
 Supervisor → Planner → Tutor + RAG → Critic → 诊断题 → Evaluator → Learner Memory
