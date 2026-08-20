@@ -1,0 +1,49 @@
+{
+  "version": "adaptive_tutor_v1",
+  "expected_total": 120,
+  "method": "Six manually specified scenario families, each expanded deterministically across 20 course-topic variants. Labels evaluate orchestration and context coverage, not student learning gain.",
+  "families": [
+    {
+      "id": "single_turn_explanation",
+      "count": 20,
+      "message_template": "请解释课程中的 {topic}，给一个简短例子。",
+      "topics": ["PCA 方差最大化", "PCA 特征向量", "PCA 降维", "SVM 间隔", "支持向量", "核函数", "逻辑回归", "梯度下降", "过拟合", "正则化", "交叉验证", "偏差方差权衡", "朴素贝叶斯", "条件概率", "决策树", "随机森林", "K-means", "线性回归", "损失函数", "混淆矩阵"],
+      "expectation": {"required_agents": ["tutor"], "requires_memory": false, "requires_preference": false, "expects_weakness_identification": false, "expected_remediation": false, "assessment_accuracy": 1.0}
+    },
+    {
+      "id": "exam_learning_loop",
+      "count": 20,
+      "message_template": "我 7 天后考试，请围绕 {topic} 制定学习、讲解并测验的闭环。",
+      "topics": ["PCA", "SVM", "核技巧", "逻辑回归", "梯度下降", "正则化", "交叉验证", "偏差与方差", "朴素贝叶斯", "概率图模型", "决策树", "集成学习", "随机森林", "Boosting", "K-means", "高斯混合模型", "线性回归", "模型评估", "ROC 曲线", "特征工程"],
+      "expectation": {"required_agents": ["planner", "tutor", "evaluator"], "requires_memory": false, "requires_preference": false, "expects_weakness_identification": false, "expected_remediation": true, "assessment_accuracy": 0.667}
+    },
+    {
+      "id": "recurring_misconception",
+      "count": 20,
+      "message_template": "继续复习，我想先处理之前反复出错的内容并做诊断题。",
+      "topics": ["PCA 主成分方向", "PCA 投影", "SVM 支持向量", "SVM 几何间隔", "核函数映射", "逻辑回归概率", "梯度更新方向", "L1 正则化", "L2 正则化", "训练验证划分", "过拟合判断", "贝叶斯条件方向", "信息增益", "随机森林采样", "K-means 初始化", "线性回归残差", "准确率与召回率", "F1 分数", "ROC 阈值", "数据泄漏"],
+      "expectation": {"required_agents": ["tutor", "evaluator"], "requires_memory": true, "requires_preference": false, "expects_weakness_identification": true, "expected_remediation": true, "assessment_accuracy": 0.333}
+    },
+    {
+      "id": "preference_adaptation",
+      "count": 20,
+      "message_template": "继续学习，不用重复背景；请按我已经确认的学习偏好讲解。",
+      "topics": ["PCA", "SVM", "逻辑回归", "梯度下降", "正则化", "交叉验证", "偏差方差", "朴素贝叶斯", "决策树", "随机森林", "Boosting", "K-means", "高斯混合模型", "线性回归", "损失函数", "模型选择", "混淆矩阵", "精确率召回率", "ROC-AUC", "特征缩放"],
+      "expectation": {"required_agents": ["tutor"], "requires_memory": true, "requires_preference": true, "expects_weakness_identification": false, "expected_remediation": true, "assessment_accuracy": 0.0}
+    },
+    {
+      "id": "cross_session_resume",
+      "count": 20,
+      "message_template": "我回来了，继续上次没有掌握的部分；请从合适的下一步开始。",
+      "topics": ["PCA 解释方差", "PCA 重构误差", "SVM 最大间隔", "SVM 软间隔", "核函数选择", "逻辑回归决策边界", "梯度下降学习率", "正则化系数", "验证集作用", "偏差方差诊断", "贝叶斯独立性", "决策树剪枝", "随机森林 OOB", "Boosting 弱学习器", "K-means 聚类数", "线性回归假设", "均方误差", "类别不平衡", "阈值调优", "训练数据泄漏"],
+      "expectation": {"required_agents": ["planner", "tutor"], "requires_memory": true, "requires_preference": false, "expects_weakness_identification": true, "expected_remediation": true, "assessment_accuracy": 0.667}
+    },
+    {
+      "id": "mastery_aware_next_step",
+      "count": 20,
+      "message_template": "继续复习，请依据我的掌握度决定下一步，不要机械重复已掌握内容。",
+      "topics": ["PCA", "SVM", "核函数", "逻辑回归", "梯度下降", "正则化", "交叉验证", "偏差方差", "朴素贝叶斯", "决策树", "随机森林", "Boosting", "K-means", "高斯混合", "线性回归", "模型评估", "混淆矩阵", "ROC-AUC", "特征工程", "数据预处理"],
+      "expectation": {"required_agents": ["planner", "evaluator"], "requires_memory": true, "requires_preference": false, "expects_weakness_identification": true, "expected_remediation": false, "assessment_accuracy": 0.8}
+    }
+  ]
+}

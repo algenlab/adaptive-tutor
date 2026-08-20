@@ -1,6 +1,6 @@
 ---
 name: error_analysis
-triggers: [wrong, mistake, error, incorrect, failed, don't understand, confused]
+triggers: [wrong, mistake, error, incorrect, failed, don't understand, confused, 错了, 错误, 失误, 不懂, 困惑, 不会]
 scenes: [study_session, assignment, review_drill]
 priority: 9
 ---

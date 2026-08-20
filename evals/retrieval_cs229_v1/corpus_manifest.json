@@ -1,0 +1,10 @@
+{
+  "version": "retrieval_cs229_v2_public_learning_questions",
+  "purpose": "Public, local-only PDF corpus for retrieval-strategy comparison. The v2 annotations contain 36 public Cross Validated learner-community questions; they are not private AdaptiveTutor student data. PDF binaries are intentionally ignored and must be downloaded separately.",
+  "included": [
+    {"filename": "stanford-cs229-svm-notes.pdf", "source_url": "https://cs229.stanford.edu/notes_archive/cs229-notes-all/cs229-notes3.pdf", "reason": "Text-based SVM lecture notes with numbered sections and embedded figures."},
+    {"filename": "arxiv-pca-tutorial-1906.03148.pdf", "source_url": "https://arxiv.org/pdf/1906.03148", "reason": "Long PCA tutorial with equations, sections, and figures."},
+    {"filename": "arxiv-svr-table-2401.17711.pdf", "source_url": "https://arxiv.org/pdf/2401.17711", "reason": "Paper containing ML hyperparameter/result tables."}
+  ],
+  "negative_quality_fixture": {"filename": "stanford-cs229-pca-livenotes.pdf", "source_url": "https://cs229.stanford.edu/livenotes2020spring/cs229_livenotes_lecture14-pca.pdf", "expected_gate_result": "insufficient_extractable_text", "reason": "Handwritten/image-heavy notes used to verify that the PDF quality gate blocks unsafe ingestion."}
+}

@@ -1,0 +1,46 @@
+{
+  "suite": "retrieval_cs229_v2_public_learning_questions",
+  "executed_on": "2026-08-11",
+  "corpus": [
+    "stanford-cs229-svm-notes.pdf",
+    "arxiv-pca-tutorial-1906.03148.pdf",
+    "arxiv-svr-table-2401.17711.pdf"
+  ],
+  "annotation_count": 36,
+  "question_provenance": "Public Cross Validated (Stack Exchange) learner-community question titles. This is not private AdaptiveTutor student data.",
+  "k": 5,
+  "conditions": {
+    "llm_query_rewrites": "disabled",
+    "embedding_provider": "noop / disabled",
+    "rebuilds": 2,
+    "metrics_identical_across_rebuilds": true,
+    "metric_scope": "retrieval relevance only; not learner outcomes or model-answer quality"
+  },
+  "variants": {
+    "single_query": {
+      "recall_at_k": 0.373,
+      "precision_at_k": 0.0889,
+      "mrr": 0.3343,
+      "ndcg_at_k": 0.3177
+    },
+    "rrf": {
+      "recall_at_k": 0.3452,
+      "precision_at_k": 0.1,
+      "mrr": 0.2894,
+      "ndcg_at_k": 0.3374
+    },
+    "rrf_facet_quota": {
+      "recall_at_k": 0.3294,
+      "precision_at_k": 0.1,
+      "mrr": 0.1565,
+      "ndcg_at_k": 0.2371
+    },
+    "adaptive": {
+      "recall_at_k": 0.373,
+      "precision_at_k": 0.0889,
+      "mrr": 0.3204,
+      "ndcg_at_k": 0.3085
+    }
+  },
+  "decision": "Keep focused hybrid/single-query retrieval as the default. Retain RRF and facet quota as opt-in experimental broaden-search strategies; the current adaptive routing rule is not a global improvement."
+}

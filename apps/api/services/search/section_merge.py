@@ -4,6 +4,8 @@ Collapses near-duplicate search hits from the same content section
 into a single richer result with supporting snippets and evidence summaries.
 """
 
+import re
+
 from services.search.scoring import _normalize_text
 
 
@@ -11,9 +13,12 @@ def _section_group_key(doc: dict) -> str:
     source_file = str(doc.get("source_file") or "")
     parent_id = str(doc.get("parent_id") or "")
     title = _normalize_text(str(doc.get("title") or ""))
-    if parent_id:
-        return f"{source_file}|{parent_id}"
-    return f"{source_file}|{title[:120]}"
+    # Older code merged every sibling below a parent.  For a document tree that
+    # means unrelated chapters such as "Margins" and "Kernels" collapse into
+    # one result, destroying recall before RRF ever sees them.  Only sibling
+    # chunks with the same base title are alternate views of one section.
+    base_title = _normalize_text(re.sub(r"\s*\(part\s+\d+/\d+\)$", "", title))
+    return f"{source_file}|{parent_id}|{base_title[:120]}"
 
 
 def _merge_section_hits(results: list[dict], limit: int) -> list[dict]:
@@ -92,11 +97,12 @@ def _merge_section_hits(results: list[dict], limit: int) -> list[dict]:
 
     merged.sort(
         key=lambda item: (
-            float(item.get("hybrid_score") or 0.0),
-            int(item.get("section_hit_count") or 1),
-            float(item.get("rrf_score") or 0.0),
-        ),
-        reverse=True,
+            -float(item.get("hybrid_score") or 0.0),
+            -int(item.get("section_hit_count") or 1),
+            -float(item.get("rrf_score") or 0.0),
+            str(item.get("source_file") or ""),
+            str(item.get("title") or ""),
+        )
     )
     top = merged[:limit]
     for item in top:

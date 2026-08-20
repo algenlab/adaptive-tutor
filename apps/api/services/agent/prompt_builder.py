@@ -57,6 +57,14 @@ class PromptBuildingMixin:
             return f"## Tutor Notes (Your Private Observations)\n{tutor_notes}"
         return ""
 
+    def _build_learner_profile_text(self, ctx: AgentContext) -> str:
+        """Render Phase 2's compact, course-scoped profile for every specialist."""
+        try:
+            from services.learner_profile import format_learner_profile_for_prompt
+            return format_learner_profile_for_prompt(ctx.metadata.get("learner_profile"))
+        except (ImportError, KeyError, TypeError, ValueError):
+            return ""
+
     def build_system_prompt(self, ctx: AgentContext) -> str:
         """Build agent-specific system prompt with context + scene behavior injection.
 
@@ -74,7 +82,8 @@ class PromptBuildingMixin:
             tutor_notes_section=self._build_tutor_notes_text(ctx),
         )
         if template_result is not None:
-            return template_result
+            learner_profile = self._build_learner_profile_text(ctx)
+            return "\n\n".join(part for part in (template_result, learner_profile) if part)
 
         # --- Fallback: original Python-based prompt construction ---
         return self._build_fallback_prompt(ctx)
@@ -139,6 +148,10 @@ class PromptBuildingMixin:
         if tutor_notes:
             parts.append(f"\n## Tutor Notes (Your Private Observations)\n{tutor_notes}")
 
+        learner_profile = self._build_learner_profile_text(ctx)
+        if learner_profile:
+            parts.append(f"\n{learner_profile}")
+
         # Auto-learned teaching strategies (Claudeception pattern)
         teaching_strategies = ctx.metadata.get("teaching_strategies")
         if teaching_strategies:
@@ -149,6 +162,14 @@ class PromptBuildingMixin:
                 topic = s.get("topic", "")
                 strat_lines.append(f"- [{stype}] {desc}" + (f" (Topic: {topic})" if topic else ""))
             parts.append("\n".join(strat_lines))
+
+        adaptive_skills = ctx.metadata.get("adaptive_skills")
+        if adaptive_skills:
+            parts.append(
+                "## State-driven Adaptive Skills\n"
+                "Use only these bounded strategies for this turn: "
+                + ", ".join(str(item) for item in adaptive_skills[:3])
+            )
 
         # Pre-task clarification context (OpenClaw Inputs pattern)
         if ctx.clarify_inputs:

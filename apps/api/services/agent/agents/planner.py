@@ -35,6 +35,7 @@ class PlanAgent(ReActMixin, BaseAgent):
         "- Output in clear markdown format"
     )
     model_preference = "large"
+    react_max_iterations = 3
     react_tools = [
         "lookup_progress", "get_mastery_report", "get_course_outline",
         "list_study_goals", "list_assignments", "create_study_plan",

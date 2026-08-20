@@ -190,6 +190,7 @@ async def run_ingestion_pipeline(
 
     extracted = ""
     extracted_title = ""
+    extraction_quality: dict | None = None
     canvas_file_urls: list[dict] = []
     canvas_quiz_questions: list[dict] = []
     canvas_assignments_data: list[dict] = []
@@ -318,10 +319,14 @@ async def run_ingestion_pipeline(
             _prefer_extracted_title(job, extracted_title)
 
         if not extracted:
-            extracted_title, extracted = await extract_content_with_title(
+            # Keep the established ``extract_content`` seam here.  Upload and
+            # integration callers (including the ingestion regression suite)
+            # can replace it without triggering a second file/network read.
+            # URL/HTML and Canvas branches above still retain their explicit
+            # extracted-title handling where metadata is already available.
+            extracted = await extract_content(
                 file_path, url, job.mime_type or "", session_name=session_name,
             )
-            _prefer_extracted_title(job, extracted_title)
         job.extracted_markdown = extracted
 
         if not extracted:
@@ -334,6 +339,100 @@ async def run_ingestion_pipeline(
             )
             await db.commit()
             return job
+
+        # A PDF with a handful of recovered characters is worse than an
+        # explicit failure: it looks successfully uploaded but poisons RAG.
+        # Block it before LLM classification/dispatch and retain the evidence
+        # in the existing JSON dispatch field (no schema migration required).
+        is_pdf = (
+            filename.lower().endswith(".pdf")
+            or (job.mime_type or "").lower() == "application/pdf"
+            or (url or "").split("?", 1)[0].lower().endswith(".pdf")
+        )
+        if is_pdf:
+            from services.ingestion.pdf_quality import (
+                MIN_TEXT_CHARS_ABSOLUTE,
+                assess_pdf_extraction,
+                inspect_pdf_extraction,
+                quality_failure_message,
+            )
+
+            compact_characters = len("".join(extracted.split()))
+            if file_path:
+                quality = inspect_pdf_extraction(file_path, extracted)
+                needs_ocr = not quality.passed
+            else:
+                # A remote PDF has no local page inspection.  A very short
+                # extraction is still enough evidence to request the provider's
+                # URL-mode OCR; do not silently treat it as usable RAG text.
+                quality = assess_pdf_extraction(
+                    page_count=1,
+                    extracted_characters=compact_characters,
+                    inspection_available=False,
+                )
+                needs_ocr = compact_characters < MIN_TEXT_CHARS_ABSOLUTE
+            extraction_quality = {"pdf_quality": quality.to_dict()}
+            job.dispatched_to = extraction_quality
+
+            if needs_ocr:
+                from services.ingestion.ocr_paddle import (
+                    PaddleOCRConfigurationError,
+                    PaddleOCRServiceError,
+                    parse_pdf_with_paddleocr,
+                )
+
+                _set_job_phase(
+                    job,
+                    status="extracting",
+                    progress_percent=30,
+                    phase_label="Running OCR and layout analysis",
+                )
+                await db.commit()
+                try:
+                    ocr_document = await parse_pdf_with_paddleocr(
+                        file_path=file_path,
+                        file_url=url if not file_path else None,
+                        artifact_id=str(job.id),
+                    )
+                except (PaddleOCRConfigurationError, PaddleOCRServiceError) as exc:
+                    _set_job_phase(
+                        job,
+                        status="failed",
+                        progress_percent=30,
+                        embedding_status="failed",
+                        error_message=(
+                            f"{quality_failure_message(quality)} OCR fallback unavailable: {exc}"
+                        )[:500],
+                    )
+                    await db.commit()
+                    return job
+
+                extracted = ocr_document.markdown
+                job.extracted_markdown = extracted
+                post_ocr_quality = (
+                    inspect_pdf_extraction(file_path, extracted)
+                    if file_path else assess_pdf_extraction(
+                        page_count=max(len(ocr_document.pages), 1),
+                        extracted_characters=len("".join(extracted.split())),
+                        has_semantic_headings=True,
+                    )
+                )
+                extraction_quality = {
+                    "pdf_quality": quality.to_dict(),
+                    "ocr": ocr_document.provenance(),
+                    "post_ocr_quality": post_ocr_quality.to_dict(),
+                }
+                job.dispatched_to = extraction_quality
+                if not post_ocr_quality.passed:
+                    _set_job_phase(
+                        job,
+                        status="failed",
+                        progress_percent=30,
+                        embedding_status="failed",
+                        error_message=quality_failure_message(post_ocr_quality),
+                    )
+                    await db.commit()
+                    return job
 
         # Step 3: 3-tier classification
         _set_job_phase(job, status="classifying", progress_percent=45)
@@ -356,7 +455,7 @@ async def run_ingestion_pipeline(
         # Step 6: Dispatch to business tables
         dispatch_result = await _dispatch_content(db, job)
         job.dispatched = True
-        job.dispatched_to = dispatch_result
+        job.dispatched_to = {**(extraction_quality or {}), **dispatch_result}
         nodes_created = _count_created_nodes(dispatch_result)
         needs_embedding = bool((dispatch_result or {}).get("content_tree"))
         if needs_embedding:

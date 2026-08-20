@@ -166,6 +166,19 @@ export type {
 } from "./progress";
 
 export {
+  startAdaptiveSession,
+  advanceAdaptiveSession,
+  getAdaptiveSession,
+} from "./adaptive";
+
+export type {
+  AdaptiveQuestion,
+  AdaptiveTraceEntry,
+  AdaptiveSession,
+  StartAdaptiveSessionInput,
+} from "./adaptive";
+
+export {
   getLearningProfile,
   setPreference,
   getLlmRuntimeConfig,

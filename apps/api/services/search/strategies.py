@@ -41,10 +41,15 @@ async def keyword_search(
         for t in terms[:6]
     ]
 
+    # Score a sufficiently broad candidate pool in Python.  Applying a tiny
+    # SQL LIMIT before scoring made SQLite return arbitrary early rows; exact
+    # matches in later chapters never had a chance to rank.
+    candidate_limit = max(limit * 20, 100)
     result = await db.execute(
         select(CourseContentTree)
         .where(CourseContentTree.course_id == course_id, or_(*conditions))
-        .limit(limit * 2)
+        .order_by(CourseContentTree.source_file, CourseContentTree.title, CourseContentTree.order_index)
+        .limit(candidate_limit)
     )
     nodes = result.scalars().all()
 
@@ -68,7 +73,9 @@ async def keyword_search(
             "source": "keyword",
         })
 
-    scored.sort(key=lambda x: x["score"], reverse=True)
+    scored.sort(
+        key=lambda item: (-float(item["score"]), str(item.get("source_file") or ""), str(item.get("title") or ""))
+    )
     return scored[:limit]
 
 
@@ -199,5 +206,7 @@ async def tree_search(
                     "source": "tree",
                 })
 
-    results.sort(key=lambda x: x["score"], reverse=True)
+    results.sort(
+        key=lambda item: (-float(item["score"]), str(item.get("source_file") or ""), str(item.get("title") or ""))
+    )
     return results[:limit]

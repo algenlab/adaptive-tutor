@@ -1,0 +1,8 @@
+{
+  "policy_version": "adaptive_tutor_v1-calibration-2026-08-11",
+  "dataset_version": "adaptive_tutor_v1",
+  "remediation_accuracy_threshold": 0.67,
+  "selection_method": "max_f1_then_precision_then_lower_threshold over labelled offline replay cases",
+  "calibration_scope": "A bounded three-question diagnostic loop. This threshold must be recalibrated against a held-out labelled set before production claims.",
+  "calibration_result": {"labelled_cases": 120, "f1": 1.0, "precision": 1.0, "recall": 1.0}
+}

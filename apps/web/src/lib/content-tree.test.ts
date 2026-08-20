@@ -34,7 +34,7 @@ const tree = [
       },
     ],
   },
-];
+] as unknown as import("@/lib/api").ContentNode[];
 
 describe("content-tree helpers", () => {
   it("finds the first node with content", () => {

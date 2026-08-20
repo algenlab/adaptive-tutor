@@ -12,6 +12,9 @@ from services.agent.agents.tutor import TutorAgent
 from services.agent.agents.planner import PlanAgent
 from services.agent.agents.layout import LayoutAgent
 from services.agent.agents.onboarding import OnboardingAgent
+from services.agent.agents.supervisor import SupervisorAgent
+from services.agent.agents.evaluator import EvaluatorAgent
+from services.agent.agents.critic import CriticAgent
 
 
 AGENT_REGISTRY: dict[str, BaseAgent] = {
@@ -19,6 +22,9 @@ AGENT_REGISTRY: dict[str, BaseAgent] = {
     "planner": PlanAgent(),
     "layout": LayoutAgent(),
     "onboarding": OnboardingAgent(),
+    "supervisor": SupervisorAgent(),
+    "evaluator": EvaluatorAgent(),
+    "critic": CriticAgent(),
 }
 
 # Intent -> Agent mapping (Phase 2: 5 intents -> 4 agents)
@@ -35,6 +41,14 @@ def get_agent(intent: IntentType) -> BaseAgent:
     """Resolve intent to specialist agent."""
     agent_name = INTENT_AGENT_MAP.get(intent, "tutor")
     return AGENT_REGISTRY[agent_name]
+
+
+def get_named_agent(name: str) -> BaseAgent:
+    """Return an explicitly requested specialist for a bounded learning loop."""
+    try:
+        return AGENT_REGISTRY[name]
+    except KeyError as exc:
+        raise ValueError(f"Unknown agent: {name}") from exc
 
 
 def build_agent_context(

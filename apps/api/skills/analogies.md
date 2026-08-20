@@ -1,6 +1,6 @@
 ---
 name: analogies
-triggers: [like, similar to, analogy, compare, metaphor, real world, everyday]
+triggers: [like, similar to, analogy, compare, metaphor, real world, everyday, 像, 类似, 类比, 比喻, 现实, 生活]
 scenes: [study_session, exam_prep]
 priority: 6
 ---

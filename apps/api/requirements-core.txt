@@ -54,5 +54,6 @@ structlog>=24.4.0
 # Utilities
 tenacity==9.0.0
 httpx==0.28.1
+requests>=2.32.0,<3.0.0
 python-dotenv==1.0.1
 sse-starlette==2.2.1

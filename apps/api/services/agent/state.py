@@ -56,6 +56,207 @@ class IntentType(str, Enum):
     ONBOARDING = "onboarding" # learning habit interview (dedicated endpoint)
 
 
+class LearningLoopStatus(str, Enum):
+    """Durable phases for the bounded AdaptiveTutor learning loop."""
+
+    NEW = "new"
+    PLANNED = "planned"
+    TAUGHT = "taught"
+    AWAITING_ASSESSMENT = "awaiting_assessment"
+    EVALUATED = "evaluated"
+    REMEDIATED = "remediated"
+    REPLANNED = "replanned"
+    COMPLETED = "completed"
+
+
+class LearningAction(str, Enum):
+    """Actions a Supervisor can select for a learning session."""
+
+    PLANNER = "planner"
+    TUTOR = "tutor"
+    EVALUATOR = "evaluator"
+    WAIT_FOR_ANSWERS = "wait_for_answers"
+    COMPLETE = "complete"
+
+
+@dataclass(frozen=True)
+class SupervisorDecision:
+    """A structured, inspectable next-step decision from SupervisorAgent."""
+
+    next_action: LearningAction
+    reason: str
+    mode: str = "standard"
+    strategy: str = "direct_explanation"
+    confidence: float = 1.0
+
+    def to_dict(self) -> dict[str, str]:
+        return {
+            "next_action": self.next_action.value,
+            "reason": self.reason,
+            "mode": self.mode,
+            "strategy": self.strategy,
+            "confidence": self.confidence,
+        }
+
+
+@dataclass
+class LearningSessionState:
+    """Compact shared state for one Supervisor-driven learning session.
+
+    This is intentionally a *session* state, not the long-term Learner Profile
+    introduced in Phase 2. It is serializable to AgentKV so a learner can answer
+    generated questions in a later request without losing the orchestration trace.
+    """
+
+    session_id: uuid.UUID
+    user_id: uuid.UUID
+    course_id: uuid.UUID
+    goal: str
+    days_until_exam: int | None = None
+    learning_mode: str = "exam_prep"
+    current_topic: str = ""
+    current_topic_id: uuid.UUID | None = None
+    mastery: dict[str, float] = field(default_factory=dict)
+    recent_errors: list[dict[str, Any]] = field(default_factory=list)
+    # Explicit fields used by the optimized AdaptiveTutor contract.  They are
+    # kept alongside the legacy dictionaries for backwards compatibility with
+    # persisted sessions created before Phase 3.
+    recent_error: str | None = None
+    next_action: str = "plan"
+    planner_artifact: dict[str, Any] = field(default_factory=dict)
+    tutor_artifact: dict[str, Any] = field(default_factory=dict)
+    critic_feedback: dict[str, Any] = field(default_factory=dict)
+    assessment_artifact: dict[str, Any] = field(default_factory=dict)
+    strategy_outcome: dict[str, Any] = field(default_factory=dict)
+    active_strategy: str = "direct_explanation"
+    agent_loop_count: int = 0
+    plan_markdown: str = ""
+    tutor_response: str = ""
+    assessment_problem_ids: list[uuid.UUID] = field(default_factory=list)
+    assessment_result: dict[str, Any] = field(default_factory=dict)
+    status: LearningLoopStatus = LearningLoopStatus.NEW
+    remediation_attempts: int = 0
+    trace: list[dict[str, Any]] = field(default_factory=list)
+    created_at: float = field(default_factory=time.time)
+    updated_at: float = field(default_factory=time.time)
+
+    def record(self, agent: str, event: str, **details: Any) -> None:
+        """Append a JSON-safe trace record for UI, testing, and later evaluation."""
+        self.trace.append({
+            "at": time.time(),
+            "agent": agent,
+            "event": event,
+            **details,
+        })
+        self.updated_at = time.time()
+
+    def to_dict(self) -> dict[str, Any]:
+        return {
+            "session_id": str(self.session_id),
+            "user_id": str(self.user_id),
+            "course_id": str(self.course_id),
+            "goal": self.goal,
+            "days_until_exam": self.days_until_exam,
+            "learning_mode": self.learning_mode,
+            "current_topic": self.current_topic,
+            "current_topic_id": str(self.current_topic_id) if self.current_topic_id else None,
+            "mastery": self.mastery,
+            "recent_errors": self.recent_errors,
+            "recent_error": self.recent_error,
+            "next_action": self.next_action,
+            "planner_artifact": self.planner_artifact,
+            "tutor_artifact": self.tutor_artifact,
+            "critic_feedback": self.critic_feedback,
+            "assessment_artifact": self.assessment_artifact,
+            "strategy_outcome": self.strategy_outcome,
+            "active_strategy": self.active_strategy,
+            "agent_loop_count": self.agent_loop_count,
+            "plan_markdown": self.plan_markdown,
+            "tutor_response": self.tutor_response,
+            "assessment_problem_ids": [str(problem_id) for problem_id in self.assessment_problem_ids],
+            "assessment_result": self.assessment_result,
+            "status": self.status.value,
+            "remediation_attempts": self.remediation_attempts,
+            "trace": self.trace,
+            "created_at": self.created_at,
+            "updated_at": self.updated_at,
+        }
+
+    @classmethod
+    def from_dict(cls, payload: dict[str, Any]) -> "LearningSessionState":
+        return cls(
+            session_id=uuid.UUID(str(payload["session_id"])),
+            user_id=uuid.UUID(str(payload["user_id"])),
+            course_id=uuid.UUID(str(payload["course_id"])),
+            goal=str(payload.get("goal") or ""),
+            days_until_exam=payload.get("days_until_exam"),
+            learning_mode=str(payload.get("learning_mode") or "exam_prep"),
+            current_topic=str(payload.get("current_topic") or ""),
+            current_topic_id=(
+                uuid.UUID(str(payload["current_topic_id"]))
+                if payload.get("current_topic_id") else None
+            ),
+            mastery={str(key): float(value) for key, value in (payload.get("mastery") or {}).items()},
+            recent_errors=list(payload.get("recent_errors") or []),
+            recent_error=(str(payload["recent_error"]) if payload.get("recent_error") else None),
+            next_action=str(payload.get("next_action") or "plan"),
+            planner_artifact=dict(payload.get("planner_artifact") or {}),
+            tutor_artifact=dict(payload.get("tutor_artifact") or {}),
+            critic_feedback=dict(payload.get("critic_feedback") or {}),
+            assessment_artifact=dict(payload.get("assessment_artifact") or {}),
+            strategy_outcome=dict(payload.get("strategy_outcome") or {}),
+            active_strategy=str(payload.get("active_strategy") or "direct_explanation"),
+            agent_loop_count=int(payload.get("agent_loop_count") or 0),
+            plan_markdown=str(payload.get("plan_markdown") or ""),
+            tutor_response=str(payload.get("tutor_response") or ""),
+            assessment_problem_ids=[
+                uuid.UUID(str(problem_id))
+                for problem_id in (payload.get("assessment_problem_ids") or [])
+            ],
+            assessment_result=dict(payload.get("assessment_result") or {}),
+            status=LearningLoopStatus(payload.get("status") or LearningLoopStatus.NEW.value),
+            remediation_attempts=int(payload.get("remediation_attempts") or 0),
+            trace=list(payload.get("trace") or []),
+            created_at=float(payload.get("created_at") or time.time()),
+            updated_at=float(payload.get("updated_at") or time.time()),
+        )
+
+    def structured_state(self):
+        """Return the small state object specialists are allowed to consume.
+
+        Topic identity is always taken from the persisted UUID; the LLM is
+        never trusted to infer or overwrite it from a free-form resume prompt.
+        """
+        from services.agent.adaptive_contracts import PersistedLearningState
+
+        topic_id = str(self.current_topic_id) if self.current_topic_id else ""
+        mastery = 1.0
+        if self.mastery:
+            mastery = min(self.mastery.values())
+        recent_error = self.recent_error
+        if not recent_error and self.recent_errors:
+            first = self.recent_errors[0]
+            recent_error = str(
+                first.get("error_type")
+                or first.get("category")
+                or first.get("description")
+                or first.get("message")
+                or ""
+            ) or None
+        next_action = self.next_action
+        if next_action not in {"plan", "teach", "assess", "remediate", "advance", "complete"}:
+            next_action = "plan"
+        return PersistedLearningState(
+            course_id=str(self.course_id),
+            topic_id=topic_id,
+            topic_title=self.current_topic,
+            mastery=max(0.0, min(1.0, float(mastery))),
+            recent_error=recent_error,
+            session_status=self.status.value,
+            next_action=next_action,
+        )
+
+
 @dataclass
 class InputRequirement:
     """Declares an input that an agent would like answered before execution.

@@ -87,9 +87,14 @@ async def load_context(
             try:
                 async with _db_factory() as _db:
                     if ctx.intent in (IntentType.LEARN, IntentType.GENERAL):
-                        from services.search.rag_fusion import rag_fusion_search
-                        return await rag_fusion_search(
-                            _db, ctx.course_id, ctx.user_message, limit=5,
+                        # The expanded public-question benchmark keeps focused
+                        # hybrid retrieval as the best default for the first
+                        # tutoring response. Multi-query RRF remains an
+                        # explicit experimental/broaden-search strategy.
+                        from services.search.hybrid import hybrid_search
+                        return await hybrid_search(
+                            _db, ctx.course_id, ctx.user_message,
+                            limit=3 if ctx.metadata.get("adaptive_session") else 5,
                         )
                     else:
                         from services.search.hybrid import hybrid_search
@@ -127,8 +132,11 @@ async def load_context(
         # Sequential loading
         async def search_content():
             if ctx.intent in (IntentType.LEARN, IntentType.GENERAL):
-                from services.search.rag_fusion import rag_fusion_search
-                return await rag_fusion_search(db, ctx.course_id, ctx.user_message, limit=5)
+                from services.search.hybrid import hybrid_search
+                return await hybrid_search(
+                    db, ctx.course_id, ctx.user_message,
+                    limit=3 if ctx.metadata.get("adaptive_session") else 5,
+                )
             else:
                 from services.search.hybrid import hybrid_search
                 return await hybrid_search(db, ctx.course_id, ctx.user_message, limit=5)
@@ -186,6 +194,21 @@ async def load_context(
                 ctx.metadata["resumption_prompt"] = format_resumption_prompt(teaching_state)
     except (SQLAlchemyError, ConnectionError, TimeoutError, ValueError) as exc:
         logger.debug("Teaching state loading skipped: %s", exc)
+
+    # Phase 2: course-scoped, structured learner state.  This is deliberately
+    # separate from chat-memory recall: Planner and Tutor need the same bounded,
+    # evidence-backed profile even when no old conversation is semantically close.
+    try:
+        from services.learner_profile import load_learner_profile
+        profile = await load_learner_profile(
+            db, user_id=ctx.user_id, course_id=ctx.course_id,
+        )
+        if ctx.metadata.get("adaptive_session"):
+            from services.agent.adaptive_contracts import bounded_profile_slice
+            profile = bounded_profile_slice(profile)
+        ctx.metadata["learner_profile"] = profile
+    except (SQLAlchemyError, ConnectionError, TimeoutError, ValueError, KeyError) as exc:
+        logger.debug("Learner profile loading skipped: %s", exc)
 
     # Load upcoming assignments/deadlines for planner context
     try:

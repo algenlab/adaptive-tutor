@@ -89,6 +89,18 @@ class Settings(BaseSettings):
     enable_experimental_vision: bool = False            # Vision/LaTeX OCR service
     voice_enabled: bool = False
 
+    # PaddleOCR cloud document parsing.  Keep the bearer token in the runtime
+    # environment only; it must never be stored in an ingestion job or source file.
+    paddleocr_api_token: str = ""
+    paddleocr_job_url: str = "https://paddleocr.aistudio-app.com/api/v2/ocr/jobs"
+    paddleocr_model: str = "PaddleOCR-VL-1.6"
+    paddleocr_timeout_seconds: int = 300
+    paddleocr_poll_interval_seconds: float = 5.0
+    paddleocr_artifact_dir: str = "./.data/ocr"
+    paddleocr_use_doc_orientation_classify: bool = True
+    paddleocr_use_doc_unwarping: bool = False
+    paddleocr_use_chart_recognition: bool = True
+
     # Rate limiting
     rate_limit_mode: str = "simple"  # "simple" | "cost_aware"
     rate_limit_rpm: int = 120  # requests per minute per IP (simple mode)

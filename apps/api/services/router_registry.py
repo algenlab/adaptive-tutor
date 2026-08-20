@@ -7,6 +7,7 @@ from fastapi import FastAPI
 from config import settings
 from routers import (
     agenda,
+    adaptive_sessions,
     auth,
     block_routes,
     canvas,
@@ -16,6 +17,7 @@ from routers import (
     flashcards,
     goals,
     health,
+    learner_profile,
     notes,
     notifications,
     onboarding,
@@ -47,6 +49,8 @@ CORE_ROUTERS = (
     (tasks.router, "/api/tasks", ["tasks"]),
     (goals.router, "/api/goals", ["goals"]),
     (agenda.router, "/api/agent", ["agenda"]),
+    (adaptive_sessions.router, "/api/adaptive-sessions", ["adaptive-sessions"]),
+    (learner_profile.router, "/api/learner-profile", ["learner-profile"]),
     (usage.router, None, None),
     (export.router, "/api", ["export"]),
     (notifications.router, "/api", ["notifications"]),

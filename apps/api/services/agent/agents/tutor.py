@@ -60,6 +60,7 @@ class TutorAgent(ReActMixin, BaseAgent):
         "Adapt your explanation style to the student's preferences."
     )
     model_preference = "large"
+    react_max_iterations = 3
     react_tools = [
         "search_content", "lookup_progress", "get_course_outline",
         "generate_notes", "web_search", "write_file", "update_workspace",
@@ -102,17 +103,23 @@ class TutorAgent(ReActMixin, BaseAgent):
                 parts.append(ctx.difficulty_guidance)
 
         # ── Conditional section: review/error analysis ──
-        if _REVIEW_RE.search(msg):
+        is_review = bool(_REVIEW_RE.search(msg))
+        if is_review:
             parts.append(_REVIEW_INSTRUCTIONS)
             grounding = self._build_grounding_context(ctx)
             if grounding:
                 parts.append(grounding)
-            error_patterns = ctx.metadata.get("error_patterns")
-            if error_patterns:
-                lines = ["\n## Student's Recurring Error Patterns"]
-                for ep in error_patterns:
-                    lines.append(f"- {ep['category']}: {ep['count']} errors ({ep['percentage']}%)")
-                parts.append("\n".join(lines))
+
+        # The fair Single-Agent control is explicitly granted the same Learner
+        # Memory as AdaptiveTutor.  Its benchmark prompt is a teaching request,
+        # not necessarily phrased as a review request, so do not hide the
+        # loaded error history behind REVIEW_RE in that mode.
+        error_patterns = ctx.metadata.get("error_patterns")
+        if error_patterns and (is_review or ctx.metadata.get("single_agent_control")):
+            lines = ["\n## Student's Recurring Error Patterns"]
+            for ep in error_patterns:
+                lines.append(f"- {ep['category']}: {ep['count']} errors ({ep['percentage']}%)")
+            parts.append("\n".join(lines))
 
         # ── Conditional section: assessment ──
         if _ASSESS_RE.search(msg):

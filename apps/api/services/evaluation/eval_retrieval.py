@@ -114,6 +114,44 @@ def _score_retrieval(
     )
 
 
+def _score_retrieval_documents(
+    results: list[dict],
+    relevant_ids: set[str],
+    k: int,
+) -> RetrievalScores:
+    """Score section-merged results without discarding their supporting chunks.
+
+    ``_merge_section_hits`` intentionally returns one primary section with a
+    list of supporting chunk IDs.  Treating only the primary ID as evidence
+    makes a correct merged section look irrelevant whenever the labelled chunk
+    is listed as support rather than chosen as the preview.
+    """
+    top_results = results[:k]
+    primary_ids = [str(result.get("node_id", result.get("id", ""))) for result in top_results]
+    evidence_sets: list[set[str]] = []
+    for result in top_results:
+        ids = {str(result.get("node_id", result.get("id", "")))}
+        ids.update(str(value) for value in (result.get("supporting_hit_ids") or []))
+        ids.discard("")
+        evidence_sets.append(ids)
+
+    relevance_flags = [bool(ids & relevant_ids) for ids in evidence_sets]
+    relevant_found = sorted({rid for ids in evidence_sets for rid in ids & relevant_ids})
+    recall = len(relevant_found) / len(relevant_ids) if relevant_ids else 0.0
+    precision = sum(relevance_flags) / k if k > 0 else 0.0
+    rr = next((1.0 / (index + 1) for index, hit in enumerate(relevance_flags) if hit), 0.0)
+    return RetrievalScores(
+        query="",
+        recall_at_k=recall,
+        precision_at_k=precision,
+        reciprocal_rank=rr,
+        ndcg_at_k=_ndcg(relevance_flags, len(relevant_ids), k),
+        retrieved_ids=primary_ids,
+        relevant_found=relevant_found,
+        k=k,
+    )
+
+
 def _keyword_overlap_score(node: _CourseNodeSnapshot, keywords: list[str]) -> tuple[int, int, int]:
     """Score a node by keyword overlap, favouring title hits over body hits."""
     title = (node.title or "").lower()
@@ -228,10 +266,9 @@ async def eval_retrieval(
             else:
                 results = await hybrid_search(db, case.course_id, case.query, limit=k)
 
-            retrieved_ids = [str(r.get("node_id", r.get("id", ""))) for r in results]
             relevant_set = set(case.relevant_node_ids)
 
-            scores = _score_retrieval(retrieved_ids, relevant_set, k)
+            scores = _score_retrieval_documents(results, relevant_set, k)
             scores.query = case.query
             per_query.append(scores)
 

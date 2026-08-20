@@ -26,6 +26,7 @@ class Skill:
     scenes: list[str] = field(default_factory=list)
     priority: int = 5
     content: str = ""
+    teaching_config: dict = field(default_factory=dict)
 
 
 @lru_cache(maxsize=1)
@@ -48,12 +49,14 @@ def load_skills() -> list[Skill]:
             meta = yaml.safe_load(fm_match.group(1))
             content = fm_match.group(2).strip()
 
+            config = meta.get("teaching_config") or _default_teaching_config(meta.get("name", path.stem))
             skills.append(Skill(
                 name=meta.get("name", path.stem),
                 triggers=meta.get("triggers", []),
                 scenes=meta.get("scenes", []),
                 priority=meta.get("priority", 5),
                 content=content,
+                teaching_config=dict(config),
             ))
         except (OSError, UnicodeDecodeError, ValueError, KeyError) as e:
             logger.exception("Failed to load skill %s: %s", path.name, e)
@@ -107,3 +110,73 @@ def match_skills(
 def clear_cache():
     """Clear the skills cache."""
     load_skills.cache_clear()
+
+
+def _default_teaching_config(name: str) -> dict:
+    """Map a skill to bounded, inspectable teaching controls."""
+    normalized = (name or "").lower().replace("-", "_")
+    config = {
+        "teaching_style": "clear_explanation",
+        "require_example": False,
+        "max_steps": 3,
+        "use_socratic_question": False,
+        "require_error_reference": False,
+    }
+    if "worked" in normalized or "example" in normalized:
+        config.update(teaching_style="numbered_steps", require_example=True)
+    if "socratic" in normalized:
+        config["use_socratic_question"] = True
+    if "error" in normalized or "misconception" in normalized:
+        config["require_error_reference"] = True
+    return config
+
+
+def merge_skill_configs(skills: list[Skill]) -> dict:
+    """Merge matched skills into one bounded prompt configuration."""
+    merged = _default_teaching_config("")
+    for skill in skills:
+        merged.update(skill.teaching_config or {})
+    merged["max_steps"] = max(1, min(int(merged.get("max_steps", 3)), 5))
+    return merged
+
+
+def select_skills_for_state(
+    *,
+    mastery: float,
+    error_type: str | None = None,
+    cognitive_load: float | None = None,
+    preference: str | None = None,
+    phase: str = "teach",
+    effective_strategies: list[str] | None = None,
+) -> list[str]:
+    """Choose bounded teaching strategies from learner state, not keywords alone."""
+    error = (error_type or "").lower()
+    if cognitive_load is not None and cognitive_load >= 0.75:
+        chosen = ["direct_explanation"]
+    elif any(token in error for token in ("concept", "misconception", "概念", "混淆")):
+        chosen = ["analogy", "worked_example"]
+    elif any(token in error for token in ("procedure", "step", "程序", "步骤")):
+        chosen = ["step_by_step", "error_analysis"]
+    elif mastery >= 0.67:
+        chosen = ["socratic_questioning"]
+    elif phase == "remediate":
+        chosen = ["worked_example", "error_analysis"]
+    else:
+        chosen = ["direct_explanation"]
+    if preference and "example" in preference.lower() and "worked_example" not in chosen:
+        chosen.append("worked_example")
+    effective = set(effective_strategies or [])
+    if effective:
+        chosen = sorted(chosen, key=lambda item: (item not in effective, item))
+    return chosen[:3]
+
+
+def strategy_outcome(*, strategy: str, accuracy_before: float, accuracy_after: float) -> dict:
+    """Create the durable, auditable outcome record after real quiz results."""
+    return {
+        "strategy": strategy,
+        "accuracy_before": round(float(accuracy_before), 4),
+        "accuracy_after": round(float(accuracy_after), 4),
+        "delta": round(float(accuracy_after) - float(accuracy_before), 4),
+        "effective": float(accuracy_after) > float(accuracy_before),
+    }

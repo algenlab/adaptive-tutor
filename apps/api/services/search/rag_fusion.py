@@ -66,6 +66,7 @@ async def rag_fusion_search(
     limit: int = 5,
     n_variants: int = 3,
     course_context: str = "",
+    include_llm_variants: bool = True,
 ) -> list[dict]:
     """Multi-query retrieval with RRF fusion (rag-fusion pattern).
 
@@ -77,7 +78,12 @@ async def rag_fusion_search(
     This improves recall for ambiguous or complex learning questions.
     """
     # Generate query variants
-    variants = await generate_query_variants(query, n_variants, course_context)
+    # Offline retrieval evaluation must be reproducible and must not spend API
+    # tokens.  Production keeps the original LLM-rewrite behaviour by default.
+    variants = (
+        await generate_query_variants(query, n_variants, course_context)
+        if include_llm_variants and n_variants > 0 else []
+    )
     decomposed = decompose_search_query(query, max_facets=max(2, n_variants))
 
     # Always include the original query
@@ -119,13 +125,11 @@ async def rag_fusion_search(
     ranked = sorted(
         score_map.items(),
         key=lambda item: (
-            item[1]
-            + max(0, query_match_counts.get(item[0], 0) - 1) * 0.012
-            + float(doc_map[item[0]].get("coverage_score", 0.0)),
-            float(doc_map[item[0]].get("hybrid_score", 0.0)),
-            item[1],
+            -(item[1] + max(0, query_match_counts.get(item[0], 0) - 1) * 0.012 + float(doc_map[item[0]].get("coverage_score", 0.0))),
+            -float(doc_map[item[0]].get("hybrid_score", 0.0)),
+            str(doc_map[item[0]].get("source_file") or ""),
+            str(doc_map[item[0]].get("title") or ""),
         ),
-        reverse=True,
     )
 
     results = []

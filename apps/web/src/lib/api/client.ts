@@ -167,7 +167,11 @@ function parseFilenameFromDisposition(contentDisposition: string | null): string
   return simpleMatch?.[1] ?? null;
 }
 
-export async function request<T>(path: string, options?: RequestInit): Promise<T> {
+export async function request<T>(
+  path: string,
+  options?: RequestInit,
+  timeoutMs: number = REQUEST_TIMEOUT_MS,
+): Promise<T> {
   const fetchOptions = buildSecureRequestInit({
     ...(options ?? {}),
     includeJsonContentType: true,
@@ -177,7 +181,7 @@ export async function request<T>(path: string, options?: RequestInit): Promise<T
 
   for (let attempt = 0; attempt <= MAX_RETRIES; attempt++) {
     const controller = new AbortController();
-    const timeoutId = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
+    const timeoutId = setTimeout(() => controller.abort(), timeoutMs);
     try {
       const res = await fetch(`${API_BASE}${path}`, {
         ...fetchOptions,

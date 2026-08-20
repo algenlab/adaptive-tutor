@@ -53,6 +53,16 @@ docker compose up -d --build
 
 Open [http://localhost:3001](http://localhost:3001). Done.
 
+### AdaptiveTutor demo
+
+After starting the backend and web app, open [http://localhost:3001/demo](http://localhost:3001/demo) to try the complete AdaptiveTutor loop on the built-in course:
+
+```text
+Supervisor → Planner → Tutor + RAG → Critic → Diagnostic Quiz → Evaluator → Learner Memory
+```
+
+The page automatically prepares the `Python Basics · Quick Start` sample course. Submit the real diagnostic answers to let Evaluator update the learning state and choose the next action.
+
 > No Docker? Use `bash scripts/quickstart.sh` instead — it handles Python venv, npm install, DB setup, and starts both servers.
 
 ### One-Click Cloud Deploy

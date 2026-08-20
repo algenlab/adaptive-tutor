@@ -21,6 +21,7 @@ const BLOCK_TYPES: readonly BlockType[] = [
   "wrong_answers",
   "forecast",
   "agent_insight",
+  "summary",
 ] as const;
 
 const BLOCK_SIZES: readonly BlockSize[] = ["small", "medium", "large", "full"] as const;
@@ -44,6 +45,7 @@ const BLOCK_DEFAULT_SIZES: Record<BlockType, BlockSize> = {
   wrong_answers: "medium",
   forecast: "small",
   agent_insight: "full",
+  summary: "small",
 };
 
 let fallbackBlockIdCounter = 0;

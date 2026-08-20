@@ -8,6 +8,7 @@ import httpx
 import openai
 
 from services.llm.base_client import LLMClient
+from services.llm.run_budget import get_active_budget
 
 logger = logging.getLogger(__name__)
 
@@ -82,6 +83,14 @@ class OpenAIClient(LLMClient):
             return False
 
     async def stream_chat(self, system_prompt: str, user_message: str, images: list[dict] | None = None) -> AsyncIterator[str]:
+        self._last_usage = {}
+        budget = get_active_budget()
+        budget_call = None
+        output_limit = None
+        if budget is not None:
+            budget_call, output_limit = budget.before_call(
+                "stream_chat", {"system": system_prompt, "user": user_message}
+            )
         try:
             user_content = _build_openai_user_content(user_message, images)
             create_kwargs: dict[str, Any] = {
@@ -92,6 +101,8 @@ class OpenAIClient(LLMClient):
                 ],
                 "stream": True,
             }
+            if output_limit is not None:
+                create_kwargs["max_tokens"] = output_limit
             if self._supports_stream_options:
                 create_kwargs["stream_options"] = {"include_usage": True}
             stream = await self.client.chat.completions.create(**create_kwargs)
@@ -107,6 +118,8 @@ class OpenAIClient(LLMClient):
                         self.mark_healthy()
                         marked_healthy = True
                     yield chunk.choices[0].delta.content
+            if budget is not None and budget_call is not None:
+                budget.after_call(budget_call, self._last_usage)
         except (openai.APIConnectionError, openai.APITimeoutError, openai.RateLimitError, openai.APIError) as e:
             self.mark_unhealthy(str(e))
             raise
@@ -114,22 +127,43 @@ class OpenAIClient(LLMClient):
             self.mark_unhealthy(str(e))
             raise
 
-    async def chat(self, system_prompt: str, user_message: str, images: list[dict] | None = None) -> tuple[str, dict]:
+    async def chat(
+        self,
+        system_prompt: str,
+        user_message: str,
+        images: list[dict] | None = None,
+        max_tokens: int | None = None,
+        response_format: dict[str, Any] | None = None,
+    ) -> tuple[str, dict]:
+        budget = get_active_budget()
+        budget_call = None
+        if budget is not None:
+            budget_call, budget_limit = budget.before_call(
+                "chat", {"system": system_prompt, "user": user_message}, max_tokens
+            )
+            max_tokens = budget_limit
         try:
             user_content = _build_openai_user_content(user_message, images)
-            response = await self.client.chat.completions.create(
-                model=self.model,
-                messages=[
+            request: dict[str, Any] = {
+                "model": self.model,
+                "messages": [
                     {"role": "system", "content": system_prompt},
                     {"role": "user", "content": user_content},
                 ],
-            )
+            }
+            if max_tokens is not None:
+                request["max_tokens"] = max(1, int(max_tokens))
+            if response_format is not None:
+                request["response_format"] = response_format
+            response = await self.client.chat.completions.create(**request)
             self.mark_healthy()
             usage = {
                 "input_tokens": response.usage.prompt_tokens if response.usage else 0,
                 "output_tokens": response.usage.completion_tokens if response.usage else 0,
             }
             self._last_usage = usage
+            if budget is not None and budget_call is not None:
+                budget.after_call(budget_call, usage)
             return response.choices[0].message.content or "", usage
         except (openai.APIConnectionError, openai.APITimeoutError, openai.RateLimitError, openai.APIError) as e:
             self.mark_unhealthy(str(e))
@@ -153,13 +187,23 @@ class OpenAIClient(LLMClient):
             (text_response, tool_calls, usage_dict)
             tool_calls: [{"id": str, "name": str, "arguments": dict}, ...]
         """
-        try:
-            response = await self.client.chat.completions.create(
-                model=self.model,
-                messages=messages,
-                tools=tools,
-                tool_choice="auto",
+        budget = get_active_budget()
+        budget_call = None
+        output_limit = None
+        if budget is not None:
+            budget_call, output_limit = budget.before_call(
+                "chat_with_tools", {"messages": messages, "tools": tools}
             )
+        try:
+            request: dict[str, Any] = {
+                "model": self.model,
+                "messages": messages,
+                "tools": tools,
+                "tool_choice": "auto",
+            }
+            if output_limit is not None:
+                request["max_tokens"] = output_limit
+            response = await self.client.chat.completions.create(**request)
             self.mark_healthy()
             msg = response.choices[0].message
             text = msg.content or ""
@@ -180,6 +224,8 @@ class OpenAIClient(LLMClient):
                 "output_tokens": response.usage.completion_tokens if response.usage else 0,
             }
             self._last_usage = usage
+            if budget is not None and budget_call is not None:
+                budget.after_call(budget_call, usage)
             return text, tool_calls, usage
         except (openai.APIConnectionError, openai.APITimeoutError, openai.RateLimitError, openai.APIError) as e:
             self.mark_unhealthy(str(e))

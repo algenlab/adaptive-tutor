@@ -65,6 +65,37 @@ class ReActMixin:
         client = self.get_llm_client(ctx)  # type: ignore[attr-defined]
         ctx.transition(TaskPhase.STREAMING)
 
+        configured_iterations = ctx.metadata.get("react_max_iterations", self.react_max_iterations)
+        try:
+            configured_iterations = max(0, min(int(configured_iterations), self.react_max_iterations))
+        except (TypeError, ValueError):
+            configured_iterations = self.react_max_iterations
+
+        # Provider-compatible benchmark mode: retain the ReAct entry point and
+        # all tool permissions, but when the budget is explicitly zero use one
+        # non-streaming final call. This avoids a slow/unsupported streaming
+        # endpoint; production defaults never take this branch.
+        if configured_iterations == 0:
+            ctx.transition(TaskPhase.STREAMING)
+            client = self.get_llm_client(ctx)  # type: ignore[attr-defined]
+            request_kwargs = {"images": ctx.images or None}
+            if ctx.metadata.get("structured_output") or ctx.metadata.get("single_agent_control"):
+                configured_output_limit = ctx.metadata.get("max_output_tokens", 1400)
+                try:
+                    configured_output_limit = int(configured_output_limit)
+                except (TypeError, ValueError):
+                    configured_output_limit = 1400
+                if configured_output_limit > 0:
+                    request_kwargs["max_tokens"] = configured_output_limit
+                request_kwargs["response_format"] = {"type": "json_object"}
+            response, usage = await client.chat(system_prompt, ctx.user_message, **request_kwargs)
+            ctx.input_tokens += int((usage or {}).get("input_tokens") or 0)
+            ctx.output_tokens += int((usage or {}).get("output_tokens") or 0)
+            ctx.response = response or ""
+            if ctx.response:
+                yield ctx.response
+            return
+
         async for event in react_stream(
             client=client,
             system_prompt=system_prompt,
@@ -72,7 +103,7 @@ class ReActMixin:
             ctx=ctx,
             db=db,
             tool_names=self.react_tools,
-            max_iterations=self.react_max_iterations,
+            max_iterations=configured_iterations,
         ):
             event_type = event["type"]
 

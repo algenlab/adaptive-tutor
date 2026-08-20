@@ -1,6 +1,6 @@
 ---
 name: socratic_questioning
-triggers: [why, explain, understand, concept, theory, how does, what is]
+triggers: [why, explain, understand, concept, theory, how does, what is, 为什么, 解释, 理解, 概念, 理论, 怎么, 是什么]
 scenes: [study_session, exam_prep]
 priority: 8
 ---

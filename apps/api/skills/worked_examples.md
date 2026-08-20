@@ -1,6 +1,6 @@
 ---
 name: worked_examples
-triggers: [example, show me, demonstrate, how to, step by step, solve]
+triggers: [example, show me, demonstrate, how to, step by step, solve, 例子, 举例, 展示, 演示, 步骤, 一步步, 怎么做, 解决]
 scenes: [study_session, assignment, exam_prep]
 priority: 7
 ---

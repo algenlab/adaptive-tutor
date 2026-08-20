@@ -50,6 +50,16 @@ docker compose up -d --build
 
 打开 [http://localhost:3001](http://localhost:3001)。完成。
 
+### AdaptiveTutor 体验页
+
+启动前后端后，打开 [http://localhost:3001/demo](http://localhost:3001/demo)，可以直接体验预置课程上的完整 AdaptiveTutor 闭环：
+
+```text
+Supervisor → Planner → Tutor + RAG → Critic → 诊断题 → Evaluator → Learner Memory
+```
+
+体验页会自动准备 `Python Basics · Quick Start` 示例课程，不需要先上传 PDF。提交真实答题结果后，系统才会继续评估并更新学习状态。
+
 > 没有 Docker？用 `bash scripts/quickstart.sh` —— 自动处理 Python 虚拟环境、npm 安装、数据库初始化，并启动前后端服务。
 
 ### 一键云部署

@@ -3,6 +3,7 @@ node_modules/
 __pycache__/
 *.pyc
 .venv/
+.venv*/
 venv/
 
 # Build
@@ -49,5 +50,6 @@ tmp/
 sessions/
 
 # Local database
+.data/
 *.db
 *.sqlite

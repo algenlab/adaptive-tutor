@@ -43,7 +43,9 @@ def _load_strategy_fragments() -> dict[str, str]:
         return _STRATEGY_FRAGMENTS
     current_key: str | None = None
     current_lines: list[str] = []
-    for line in md_path.read_text().splitlines():
+    # Prompt assets are committed as UTF-8; relying on Windows' locale default
+    # makes TutorAgent fail on machines whose default codec is GBK.
+    for line in md_path.read_text(encoding="utf-8").splitlines():
         if line.startswith("## ") and not line.startswith("## #"):
             if current_key and current_lines:
                 _STRATEGY_FRAGMENTS[current_key] = "\n".join(current_lines).strip()

@@ -88,9 +88,10 @@ async def hybrid_search(
 
     scored_docs.sort(
         key=lambda item: (
-            float(item.get("hybrid_score") or 0.0),
-            float(item.get("rrf_score") or 0.0),
-        ),
-        reverse=True,
+            -float(item.get("hybrid_score") or 0.0),
+            -float(item.get("rrf_score") or 0.0),
+            str(item.get("source_file") or ""),
+            str(item.get("title") or ""),
+        )
     )
     return _merge_section_hits(scored_docs, limit)

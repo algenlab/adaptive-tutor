@@ -1,6 +1,6 @@
 ---
 name: spaced_retrieval
-triggers: [review, remember, forget, quiz me, test, flashcard, retention]
+triggers: [review, remember, forget, quiz me, test, flashcard, retention, 复习, 记住, 忘记, 测验, 考我, 闪卡, 保持]
 scenes: [review_drill, exam_prep]
 priority: 9
 ---

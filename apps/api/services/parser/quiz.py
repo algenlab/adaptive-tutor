@@ -206,6 +206,8 @@ class QuizExtractionOutcome:
     discarded_count: int = 0
     warnings: list[str] = field(default_factory=list)
     node_failures: list[QuizNodeFailure] = field(default_factory=list)
+    input_tokens: int = 0
+    output_tokens: int = 0
 
     def extend(self, other: "QuizExtractionOutcome") -> None:
         self.problems.extend(other.problems)
@@ -214,6 +216,8 @@ class QuizExtractionOutcome:
         self.discarded_count += other.discarded_count
         self.warnings.extend(other.warnings)
         self.node_failures.extend(other.node_failures)
+        self.input_tokens += other.input_tokens
+        self.output_tokens += other.output_tokens
 
 
 @dataclass
@@ -472,6 +476,7 @@ async def extract_questions(
     content_node_id: uuid.UUID | None = None,
     mode: str | None = None,
     difficulty: str | None = None,
+    desired_count: int | None = None,
 ) -> QuizExtractionOutcome:
     """Extract practice questions from content using LLM.
 
@@ -492,8 +497,14 @@ async def extract_questions(
         user_msg += _MODE_QUIZ_HINTS[mode]
     if difficulty and difficulty in _DIFFICULTY_HINTS:
         user_msg += _DIFFICULTY_HINTS[difficulty]
+    if desired_count is not None:
+        desired_count = max(1, min(8, int(desired_count)))
+        user_msg += (
+            f"\n\nGenerate exactly {desired_count} concise question(s). "
+            "Do not generate additional alternatives."
+        )
 
-    response, _ = await client.chat(
+    response, usage = await client.chat(
         EXTRACTION_PROMPT,
         user_msg,
     )
@@ -509,6 +520,8 @@ async def extract_questions(
                     reason="LLM output did not contain a valid question array.",
                 ),
             ],
+            input_tokens=int((usage or {}).get("input_tokens") or 0),
+            output_tokens=int((usage or {}).get("output_tokens") or 0),
         )
 
     prepared = await _prepare_question_batch(
@@ -540,6 +553,8 @@ async def extract_questions(
                     errors=prepared.errors,
                 ),
             ],
+            input_tokens=int((usage or {}).get("input_tokens") or 0),
+            output_tokens=int((usage or {}).get("output_tokens") or 0),
         )
 
     problems: list[PracticeProblem] = []
@@ -560,6 +575,8 @@ async def extract_questions(
         repaired_count=prepared.repaired_count,
         discarded_count=prepared.discarded_count,
         warnings=prepared.warnings,
+        input_tokens=int((usage or {}).get("input_tokens") or 0),
+        output_tokens=int((usage or {}).get("output_tokens") or 0),
     )
 
 

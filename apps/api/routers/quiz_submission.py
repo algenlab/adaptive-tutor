@@ -248,6 +248,15 @@ async def submit_answer(
 
     await db.commit()
 
+    # Keep the Phase 2 profile fresh for ordinary quizzes as well as the
+    # explicit adaptive-session evaluator.  A failure here must not undo a
+    # successfully graded learner answer, which has already committed above.
+    try:
+        from services.learner_profile import refresh_learner_profile
+        await refresh_learner_profile(db, user_id=user.id, course_id=problem.course_id)
+    except (SQLAlchemyError, ValueError, KeyError, TypeError):
+        logger.exception("Learner profile refresh failed after quiz submission")
+
     if not is_correct and wa:
         background_tasks.add_task(_auto_derive_diagnostic, wa.id, user.id)
         # Auto-detect confusion pairs from accumulated wrong answers

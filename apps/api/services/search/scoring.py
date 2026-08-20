@@ -11,6 +11,12 @@ RRF_K = 60
 
 _CJK_RE = re.compile(r"[\u3400-\u4dbf\u4e00-\u9fff]+")
 _ASCII_TERM_RE = re.compile(r"[A-Za-z0-9][A-Za-z0-9_\-]{1,}")
+_ENGLISH_QUERY_STOPWORDS = {
+    "a", "an", "and", "are", "as", "at", "be", "by", "can", "does", "do",
+    "for", "from", "how", "in", "into", "is", "it", "let", "of", "on", "or",
+    "the", "to", "use", "used", "what", "when", "why", "with", "would", "you",
+    "your", "about", "data", "than", "that", "this", "these", "those", "onto",
+}
 
 
 def rrf_score(rank: int) -> float:
@@ -69,7 +75,9 @@ def _tokenize_query(query: str) -> list[str]:
         terms.append(value)
 
     for match in _ASCII_TERM_RE.finditer(query):
-        _push(match.group(0))
+        candidate = match.group(0)
+        if candidate.lower() not in _ENGLISH_QUERY_STOPWORDS:
+            _push(candidate)
 
     for segment in _CJK_RE.findall(query):
         _push(segment)
