@@ -31,7 +31,7 @@ google-api-python-client>=2.100.0
 notion-client>=2.0.0
 
 # Advanced multimodal / experimentation
-pix2tex>=0.1.2
+pix2tex>=0.1.4
 # pyBKT 1.4.2 currently publishes a wheel/version metadata mismatch that fails on pip>=26 in CI.
 pyBKT==1.4.1
 
